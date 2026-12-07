@@ -1,4 +1,4 @@
-import { Gamepad2, Layers, Plane, Smartphone, Watch } from 'lucide-react';
+import { Camera, Cpu, Gamepad2, Keyboard, Layers, Plane, Smartphone, Watch } from 'lucide-react';
 import type { DeviceId } from '../types/teardown';
 
 interface DeviceOption {
@@ -9,9 +9,12 @@ interface DeviceOption {
 
 const DEVICE_OPTIONS: DeviceOption[] = [
   { id: 'smartphone', label: 'Smartphone', icon: Smartphone },
-  { id: 'watch', label: 'Mechanical Watch', icon: Watch },
-  { id: 'controller', label: 'Gaming Controller', icon: Gamepad2 },
+  { id: 'watch', label: 'Watch', icon: Watch },
+  { id: 'controller', label: 'Controller', icon: Gamepad2 },
   { id: 'drone', label: 'Drone', icon: Plane },
+  { id: 'gpu', label: 'Graphics Card', icon: Cpu },
+  { id: 'camera', label: 'Camera', icon: Camera },
+  { id: 'keyboard', label: 'Keyboard', icon: Keyboard },
 ];
 
 interface TopDeviceBarProps {

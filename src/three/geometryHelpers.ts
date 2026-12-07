@@ -198,3 +198,36 @@ export function createControllerBodyShape(): THREE.Shape {
   s.closePath();
   return s;
 }
+
+export interface InstanceTransform {
+  x: number;
+  y: number;
+  z: number;
+  rx?: number;
+  ry?: number;
+  rz?: number;
+  sx?: number;
+  sy?: number;
+  sz?: number;
+}
+
+export function buildInstancedMesh(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  transforms: InstanceTransform[]
+): THREE.InstancedMesh {
+  const inst = new THREE.InstancedMesh(geometry, material, transforms.length);
+  const dummy = new THREE.Object3D();
+
+  for (let i = 0; i < transforms.length; i++) {
+    const t = transforms[i];
+    dummy.position.set(t.x, t.y, t.z);
+    dummy.rotation.set(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0);
+    dummy.scale.set(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1);
+    dummy.updateMatrix();
+    inst.setMatrixAt(i, dummy.matrix);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  inst.computeBoundingSphere();
+  return inst;
+}

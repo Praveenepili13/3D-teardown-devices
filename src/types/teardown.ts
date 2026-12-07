@@ -1,6 +1,13 @@
 import type * as THREE from 'three';
 
-export type DeviceId = 'smartphone' | 'watch' | 'controller' | 'drone';
+export type DeviceId =
+  | 'smartphone'
+  | 'watch'
+  | 'controller'
+  | 'drone'
+  | 'gpu'
+  | 'camera'
+  | 'keyboard';
 
 export interface ComponentSpec {
   label: string;

@@ -9,8 +9,11 @@ import type {
   DeviceId,
   PartStatusSnapshot,
 } from '../types/teardown';
+import { buildCamera } from './devices/buildCamera';
 import { buildController } from './devices/buildController';
 import { buildDrone } from './devices/buildDrone';
+import { buildGpu } from './devices/buildGpu';
+import { buildKeyboard } from './devices/buildKeyboard';
 import { buildSmartphone } from './devices/buildSmartphone';
 import { buildWatch } from './devices/buildWatch';
 import { createContactShadowTexture } from './textures';
@@ -381,6 +384,15 @@ export class TeardownStage {
         break;
       case 'drone':
         built = buildDrone(this.isSoftwareGl, this.maxAnisotropy);
+        break;
+      case 'gpu':
+        built = buildGpu(this.isSoftwareGl, this.maxAnisotropy);
+        break;
+      case 'camera':
+        built = buildCamera(this.isSoftwareGl, this.maxAnisotropy);
+        break;
+      case 'keyboard':
+        built = buildKeyboard(this.isSoftwareGl, this.maxAnisotropy);
         break;
     }
 

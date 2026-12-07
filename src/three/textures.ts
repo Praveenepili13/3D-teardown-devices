@@ -376,3 +376,45 @@ export function createCarbonFiberTexture(anisotropy: number): THREE.CanvasTextur
   tex.repeat.set(4, 4);
   return tex;
 }
+
+export function createSiliconDieTexture(
+  anisotropy: number,
+  tintA = '#0f766e',
+  tintB = '#312e81'
+): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(512, 512);
+  const grad = ctx.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, tintA);
+  grad.addColorStop(0.5, '#1e293b');
+  grad.addColorStop(1, tintB);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Lithography shader/core macro blocks
+  const cols = 8;
+  const rows = 8;
+  const cw = 440 / cols;
+  const ch = 440 / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const shade = (r + c) % 2 === 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(167, 139, 250, 0.18)';
+      ctx.fillStyle = shade;
+      ctx.fillRect(36 + c * cw + 3, 36 + r * ch + 3, cw - 6, ch - 6);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(36 + c * cw + 3, 36 + r * ch + 3, cw - 6, ch - 6);
+    }
+  }
+
+  // Die perimeter bond pads
+  ctx.fillStyle = '#fbbf24';
+  for (let i = 0; i < 24; i++) {
+    const p = 24 + i * 19.5;
+    ctx.fillRect(p, 10, 8, 12);
+    ctx.fillRect(p, 490, 8, 12);
+    ctx.fillRect(10, p, 12, 8);
+    ctx.fillRect(490, p, 12, 8);
+  }
+
+  return makeTexture(canvas, anisotropy, true);
+}

@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
-import { createPropellerBladeGeometry, createRoundedRectPlate } from '../geometryHelpers';
+import {
+  buildInstancedMesh,
+  createPropellerBladeGeometry,
+  createRoundedRectPlate,
+  type InstanceTransform,
+} from '../geometryHelpers';
 import { createMaterialFactory, finalizePart } from '../materials';
 import {
   createBatteryLabelTexture,
@@ -27,7 +32,7 @@ export function buildDrone(
   const carbonTex = createCarbonFiberTexture(maxAnisotropy);
   const carbonMat = factory.texturedPbr(carbonTex, 0.36, 0.25, 0.45);
 
-  // 1. Tri-Blade Quick-Release Propellers (4x)
+  // 1. Tri-Blade Propellers (4x) + Serrated Lock Nuts
   {
     const group = new THREE.Group();
     group.position.set(0, 0.42, 0);
@@ -36,17 +41,26 @@ export function buildDrone(
     const bladeMat = factory.mattePlastic(0x1e293b, 0.34);
     const tipMat = factory.emissive(0xf97316, 0xea580c, 0.25);
     const hubMat = factory.metal(0x94a3b8, 0.22, 0.94);
+    const nutMat = factory.metal(0xef4444, 0.2, 0.92);
 
     for (const [mx, mz, dir] of MOTOR_COORDS) {
       const prop = new THREE.Group();
       prop.position.set(mx, 0, mz);
       prop.rotation.y = mx * mz > 0 ? 0.4 : -0.4;
 
-      const hub = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.09, 0.11, 0.1, 20)),
-        hubMat
+      prop.add(
+        new THREE.Mesh(
+          factory.trackDisposable(new THREE.CylinderGeometry(0.09, 0.11, 0.1, 20)),
+          hubMat
+        )
       );
-      prop.add(hub);
+
+      const nut = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.04, 0.06, 0.06, 6)),
+        nutMat
+      );
+      nut.position.y = 0.07;
+      prop.add(nut);
 
       for (let b = 0; b < 3; b++) {
         const arm = new THREE.Group();
@@ -64,7 +78,6 @@ export function buildDrone(
 
         prop.add(arm);
       }
-
       group.add(prop);
     }
 
@@ -75,13 +88,13 @@ export function buildDrone(
           layerIndex: 1,
           name: 'Quick-Release Tri-Blade Propellers (×4)',
           category: 'Aerodynamics',
-          material: 'Glass-Reinforced Polyamide + Safety Tips',
+          material: 'Glass-Reinforced Polyamide + Anodized Lock Nuts',
           engineeringFunction:
-            'Matched CW/CCW counter-rotating 5.1" pitched airfoils cancel yaw torque while maximizing thrust-to-weight efficiency.',
+            'Matched CW/CCW counter-rotating 5.1" pitched airfoils cancel yaw torque while serrated M5 nylon-insert nuts lock securely under thrust.',
           specs: [
             { label: 'Diameter × Pitch', value: '5.1" × 4.3"' },
             { label: 'Blade Count', value: '3-Blade Low-Noise' },
-            { label: 'Lock Mechanism', value: 'Self-Tightening CW/CCW' },
+            { label: 'Lock Mechanism', value: 'M5 Serrated Flanged Nut' },
           ],
           isShell: false,
         },
@@ -92,17 +105,15 @@ export function buildDrone(
     );
   }
 
-  // 2. Aerodynamic Upper Canopy Shell (Shell)
+  // 2. Aerodynamic Upper Canopy Shell + GPS Patch Module (Shell)
   {
     const group = new THREE.Group();
     group.position.set(0, 0.22, 0);
 
     const canopyGeo = createRoundedRectPlate(0.98, 1.85, 0.24, 0.26, 0.05, 0.05);
     canopyGeo.rotateX(-Math.PI / 2);
-    const canopyMesh = new THREE.Mesh(canopyGeo, carbonMat);
-    group.add(canopyMesh);
+    group.add(new THREE.Mesh(canopyGeo, carbonMat));
 
-    // Recessed cooling louvres + status beacon lens
     const ventMat = factory.mattePlastic(0x090d14, 0.6);
     for (let v = 0; v < 3; v++) {
       const vent = new THREE.Mesh(
@@ -112,6 +123,14 @@ export function buildDrone(
       vent.position.set(0, 0.125, -0.35 + v * 0.22);
       group.add(vent);
     }
+
+    // Internal ceramic GPS/GLONASS patch antenna mounted under canopy
+    const gpsPatch = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.28, 0.05, 0.28)),
+      factory.mattePlastic(0xfef3c7, 0.35)
+    );
+    gpsPatch.position.set(0, -0.09, 0.25);
+    group.add(gpsPatch);
 
     const beacon = new THREE.Mesh(
       factory.trackDisposable(new THREE.SphereGeometry(0.06, 16, 12)),
@@ -125,14 +144,14 @@ export function buildDrone(
         {
           id: 'drone-canopy',
           layerIndex: 2,
-          name: 'Carbon-Weave Upper Canopy',
+          name: 'Carbon Canopy & GPS Module',
           category: 'Aerodynamic Fairing',
-          material: '3K Twill Carbon Fiber Composite',
+          material: '3K Twill Carbon + Ceramic GNSS Patch',
           engineeringFunction:
-            'Streamlines airflow over the flight stack, protects GPS/Barometer sensors from propwash, and channels cooling air through dorsal vents.',
+            'Streamlines airflow over the avionics stack and houses the multi-constellation ceramic GNSS patch antenna beneath a low-loss carbon dome.',
           specs: [
             { label: 'Composite Layup', value: '3K Twill Prepreg' },
-            { label: 'Wall Thickness', value: '1.2 mm' },
+            { label: 'GNSS Receiver', value: 'GPS / Galileo / BeiDou' },
             { label: 'Drag Coeff.', value: 'Cd 0.34' },
           ],
           isShell: true,
@@ -144,7 +163,7 @@ export function buildDrone(
     );
   }
 
-  // 3. 4x Brushless Outrunner Motors
+  // 3. 4x Brushless Motors with 48 Instanced Copper Stator Poles & 16 Hex Bolts
   {
     const group = new THREE.Group();
     group.position.set(0, 0.14, 0);
@@ -153,11 +172,13 @@ export function buildDrone(
     const copperMat = factory.metal(0xc26d2d, 0.26, 0.92);
     const shaftMat = factory.metal(0xe2e8f0, 0.15, 0.98);
 
+    const poleTransforms: InstanceTransform[] = [];
+    const boltTransforms: InstanceTransform[] = [];
+
     for (const [mx, mz] of MOTOR_COORDS) {
       const motor = new THREE.Group();
       motor.position.set(mx, 0, mz);
 
-      // Base mounting flange
       const flange = new THREE.Mesh(
         factory.trackDisposable(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 24)),
         bellMat
@@ -165,23 +186,20 @@ export function buildDrone(
       flange.position.y = -0.06;
       motor.add(flange);
 
-      // Visible copper stator coils
-      const coils = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 18)),
-        copperMat
-      );
-      coils.position.y = 0.02;
-      motor.add(coils);
-
-      // Outer rotor bell slotted cap
-      const bell = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.21, 0.21, 0.09, 24)),
+      const core = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.11, 0.11, 0.11, 18)),
         bellMat
       );
-      bell.position.y = 0.09;
+      core.position.y = 0.02;
+      motor.add(core);
+
+      const bell = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 24)),
+        bellMat
+      );
+      bell.position.y = 0.1;
       motor.add(bell);
 
-      // Hollow titanium propeller shaft
       const shaft = new THREE.Mesh(
         factory.trackDisposable(new THREE.CylinderGeometry(0.036, 0.036, 0.18, 16)),
         shaftMat
@@ -190,20 +208,56 @@ export function buildDrone(
       motor.add(shaft);
 
       group.add(motor);
+
+      // 12 individual copper stator teeth windings per motor (48 total!)
+      for (let p = 0; p < 12; p++) {
+        const a = (p / 12) * Math.PI * 2;
+        poleTransforms.push({
+          x: mx + Math.cos(a) * 0.14,
+          y: 0.02,
+          z: mz + Math.sin(a) * 0.14,
+          ry: -a,
+        });
+      }
+
+      // 4 M3 mounting bolts beneath flange
+      for (let b = 0; b < 4; b++) {
+        const ba = (b / 4) * Math.PI * 2 + Math.PI / 4;
+        boltTransforms.push({
+          x: mx + Math.cos(ba) * 0.16,
+          y: -0.09,
+          z: mz + Math.sin(ba) * 0.16,
+        });
+      }
     }
+
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.055, 0.09, 0.036)),
+        copperMat,
+        poleTransforms
+      )
+    );
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6)),
+        shaftMat,
+        boltTransforms
+      )
+    );
 
     parts.push(
       finalizePart(
         {
           id: 'drone-motors',
           layerIndex: 3,
-          name: '2306 Brushless Outrunner Motors (×4)',
+          name: '2306 Brushless Motors (48-Pole Stators)',
           category: 'Propulsion',
           material: '7075-T6 Rotor Bells + Oxygen-Free Copper',
           engineeringFunction:
-            '1950KV 12N14P permanent-magnet synchronous motors deliver rapid RPM response for attitude stabilization.',
+            '1950KV 12N14P permanent-magnet synchronous outrunners featuring 48 exposed copper-wound stator poles and 16 M3 titanium mounting bolts.',
           specs: [
-            { label: 'Stator Size', value: '23 × 06 mm (1950 KV)' },
+            { label: 'Stator Config', value: '12N14P (48 Coils Total)' },
             { label: 'Magnet Arc', value: 'N52SH Curved Neodymium' },
             { label: 'Peak Thrust', value: '1.42 kgf per Motor' },
           ],
@@ -216,7 +270,7 @@ export function buildDrone(
     );
   }
 
-  // 4. Flight Controller & 4-in-1 ESC Stack PCB
+  // 4. Flight Controller & 4-in-1 ESC Stack + 36 Instanced SMD Filter Caps + Dampers
   {
     const group = new THREE.Group();
     group.position.set(0, 0.04, 0);
@@ -224,21 +278,18 @@ export function buildDrone(
     const pcbTex = createPcbTexture(maxAnisotropy, '#141e30', '#386fa4', '#f59e0b');
     const pcbMat = factory.texturedPbr(pcbTex, 0.42, 0.2);
 
-    // Lower 4-in-1 ESC power board
     const escGeo = createRoundedRectPlate(0.66, 0.78, 0.035, 0.05, 0.004, 0.004);
     escGeo.rotateX(-Math.PI / 2);
     const escBoard = new THREE.Mesh(escGeo, pcbMat);
     escBoard.position.y = -0.05;
     group.add(escBoard);
 
-    // Upper Flight Controller board
     const fcGeo = createRoundedRectPlate(0.58, 0.58, 0.03, 0.05, 0.004, 0.004);
     fcGeo.rotateX(-Math.PI / 2);
     const fcBoard = new THREE.Mesh(fcGeo, pcbMat);
     fcBoard.position.y = 0.05;
     group.add(fcBoard);
 
-    // STM32H7 MCU + Dual Gyro
     const chipMat = factory.mattePlastic(0x090d14, 0.28);
     const mcu = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.025, 0.18)),
@@ -247,7 +298,7 @@ export function buildDrone(
     mcu.position.set(0, 0.075, 0);
     group.add(mcu);
 
-    // 12 MOSFET power stages on ESC board edges
+    // 12 MOSFET power stages + 36 Instanced MLCC Ceramic Capacitors
     const mosfetMat = factory.mattePlastic(0x1e293b, 0.35);
     for (let i = 0; i < 6; i++) {
       for (const side of [-0.26, 0.26]) {
@@ -260,7 +311,38 @@ export function buildDrone(
       }
     }
 
-    // Low-ESR filter capacitor at rear XT60 lead
+    const mlccTransforms: InstanceTransform[] = [];
+    for (let i = 0; i < 36; i++) {
+      mlccTransforms.push({
+        x: -0.2 + (i % 9) * 0.05,
+        y: -0.025,
+        z: -0.28 + Math.floor(i / 9) * 0.18,
+      });
+    }
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.028, 0.016, 0.016)),
+        factory.mattePlastic(0xd97706, 0.38),
+        mlccTransforms
+      )
+    );
+
+    // 4 Silicone stack isolation bobbins
+    const rubberMat = factory.rubber(0x06b6d4, 0.8);
+    for (const [gx, gz] of [
+      [-0.24, -0.24],
+      [0.24, -0.24],
+      [-0.24, 0.24],
+      [0.24, 0.24],
+    ]) {
+      const bobbin = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.036, 0.036, 0.08, 12)),
+        rubberMat
+      );
+      bobbin.position.set(gx, 0, gz);
+      group.add(bobbin);
+    }
+
     const cap = new THREE.Mesh(
       factory.trackDisposable(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 20)),
       factory.metal(0x1d4ed8, 0.3, 0.6)
@@ -278,11 +360,11 @@ export function buildDrone(
           category: 'Avionics & Power Control',
           material: '2oz Copper 6-Layer PCB + STM32H7',
           engineeringFunction:
-            'Executes 8 kHz PID attitude control loops and drives all four brushless motors via 55 A BLHeli32 MOSFET bridges.',
+            'Executes 8 kHz PID attitude loops on silicone vibration bobbins and switches 55 A per motor across 12 MOSFETs and 36 MLCC filter capacitors.',
           specs: [
             { label: 'Processor', value: '480 MHz STM32H743' },
-            { label: 'ESC Rating', value: '4 × 55 A Continuous' },
-            { label: 'Telemetry', value: 'DShot600 + Dual IMU' },
+            { label: 'ESC Stage', value: '12× MOSFET + 36× MLCC' },
+            { label: 'Isolation', value: '4× Silicone Bobbins' },
           ],
           isShell: false,
         },
@@ -320,13 +402,22 @@ export function buildDrone(
     label.position.y = 0.123;
     group.add(label);
 
-    // XT60 yellow connector block at front
     const xt60 = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.09, 0.14)),
       factory.mattePlastic(0xf59e0b, 0.4)
     );
     xt60.position.set(0, 0.02, 0.68);
     group.add(xt60);
+
+    // 4-LED Fuel Gauge Strip
+    for (let l = 0; l < 4; l++) {
+      const led = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.04, 0.015, 0.02)),
+        factory.emissive(0x34d399, 0x10b981, 0.8)
+      );
+      led.position.set(-0.09 + l * 0.06, 0.125, -0.56);
+      group.add(led);
+    }
 
     parts.push(
       finalizePart(
@@ -337,7 +428,7 @@ export function buildDrone(
           category: 'Energy Storage',
           material: 'High-Rate LiHV Pouch + Flame-Retardant Case',
           engineeringFunction:
-            'Delivers sustained high-current power to the propulsion stack with cell-balancing BMS telemetry and slide-lock retention.',
+            'Delivers sustained 45C discharge current through gold XT60 blades with cell-balancing BMS telemetry and a 4-LED charge gauge.',
           specs: [
             { label: 'Configuration', value: '4S1P 15.4 V LiHV' },
             { label: 'Energy', value: '59.3 Wh (3,850 mAh)' },
@@ -352,17 +443,15 @@ export function buildDrone(
     );
   }
 
-  // 6. Carbon-Fiber X-Frame Chassis (Shell)
+  // 6. Carbon-Fiber X-Frame Chassis + 20 Instanced Titanium Screws (Shell)
   {
     const group = new THREE.Group();
     group.position.set(0, -0.02, 0);
 
-    // Center structural plate
     const plateGeo = createRoundedRectPlate(0.92, 1.78, 0.05, 0.16, 0.008, 0.008);
     plateGeo.rotateX(-Math.PI / 2);
     group.add(new THREE.Mesh(plateGeo, carbonMat));
 
-    // 4 diagonal tubular/flat carbon arms
     for (const [mx, mz] of MOTOR_COORDS) {
       const arm = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.055, 1.85)),
@@ -372,7 +461,6 @@ export function buildDrone(
       arm.rotation.y = Math.atan2(mx, mz);
       group.add(arm);
 
-      // Landing skid foot under each motor pod
       const foot = new THREE.Mesh(
         factory.trackDisposable(new THREE.CylinderGeometry(0.06, 0.08, 0.22, 14)),
         factory.rubber(0x0f172a, 0.9)
@@ -381,13 +469,15 @@ export function buildDrone(
       group.add(foot);
     }
 
-    // Anodized red aluminum standoffs
     const standoffMat = factory.metal(0xef4444, 0.24, 0.9);
+    const screwTransforms: InstanceTransform[] = [];
     for (const [sx, sz] of [
       [-0.36, -0.68],
       [0.36, -0.68],
       [-0.36, 0.68],
       [0.36, 0.68],
+      [-0.36, 0],
+      [0.36, 0],
     ]) {
       const post = new THREE.Mesh(
         factory.trackDisposable(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 12)),
@@ -395,7 +485,21 @@ export function buildDrone(
       );
       post.position.set(sx, 0.14, sz);
       group.add(post);
+
+      screwTransforms.push({ x: sx, y: -0.035, z: sz });
     }
+
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      screwTransforms.push({ x: Math.cos(a) * 0.34, y: 0.03, z: Math.sin(a) * 0.52 });
+    }
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6)),
+        factory.metal(0xe2e8f0, 0.2, 0.96),
+        screwTransforms
+      )
+    );
 
     parts.push(
       finalizePart(
@@ -404,13 +508,13 @@ export function buildDrone(
           layerIndex: 6,
           name: 'True-X Carbon-Fiber Airframe',
           category: 'Structural Airframe',
-          material: '5mm Aerospace Carbon Plate + 7075 Standoffs',
+          material: '5mm Aerospace Carbon + Titanium Hardware',
           engineeringFunction:
-            'Forms a resonant-damped rigid X-geometry chassis connecting all four motor mounts, avionics stack, and gimbal vibration isolators.',
+            'Forms a resonant-damped rigid X-geometry chassis secured by 6 anodized standoffs and 18 titanium countersunk fasteners.',
           specs: [
             { label: 'Wheelbase', value: '245 mm Diagonal' },
             { label: 'Arm Thickness', value: '5.0 mm Unibody' },
-            { label: 'Frame Weight', value: '112 g' },
+            { label: 'Fasteners', value: '18× M3 Titanium Hex' },
           ],
           isShell: true,
         },
@@ -421,7 +525,7 @@ export function buildDrone(
     );
   }
 
-  // 7. 3-Axis 4K Camera Gimbal
+  // 7. 3-Axis 4K Camera Gimbal + Silicone Damper Balls
   {
     const group = new THREE.Group();
     group.position.set(0, -0.18, 0.88);
@@ -430,7 +534,6 @@ export function buildDrone(
     const motorMat = factory.metal(0x64748b, 0.22, 0.94);
     const opticMat = factory.glass(0x60a5fa, 0.45, 1.72);
 
-    // Vibration damping top plate
     const dampPlate = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.42, 0.04, 0.36)),
       darkAlum
@@ -438,7 +541,20 @@ export function buildDrone(
     dampPlate.position.y = 0.14;
     group.add(dampPlate);
 
-    // Yaw & Pitch brushless gimbal motors + L-arm
+    for (const [bx, bz] of [
+      [-0.16, -0.13],
+      [0.16, -0.13],
+      [-0.16, 0.13],
+      [0.16, 0.13],
+    ]) {
+      const ball = new THREE.Mesh(
+        factory.trackDisposable(new THREE.SphereGeometry(0.038, 12, 10)),
+        factory.rubber(0x0f172a, 0.85)
+      );
+      ball.position.set(bx, 0.18, bz);
+      group.add(ball);
+    }
+
     const yawMotor = new THREE.Mesh(
       factory.trackDisposable(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 20)),
       motorMat
@@ -461,7 +577,6 @@ export function buildDrone(
     pitchMotor.position.set(-0.2, -0.12, 0);
     group.add(pitchMotor);
 
-    // Camera pod housing + optical lens barrel
     const camBox = new THREE.Mesh(
       createRoundedRectPlate(0.32, 0.26, 0.28, 0.04, 0.008, 0.008),
       darkAlum
@@ -478,7 +593,9 @@ export function buildDrone(
     group.add(lensBarrel);
 
     const lensGlass = new THREE.Mesh(
-      factory.trackDisposable(new THREE.SphereGeometry(0.085, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.42)),
+      factory.trackDisposable(
+        new THREE.SphereGeometry(0.085, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.42)
+      ),
       opticMat
     );
     lensGlass.rotation.x = Math.PI / 2;
@@ -492,9 +609,9 @@ export function buildDrone(
           layerIndex: 7,
           name: '3-Axis Stabilized 4K Camera Gimbal',
           category: 'Imaging Payload',
-          material: 'CNC Magnesium Alloy + Aspherical Glass',
+          material: 'CNC Magnesium Alloy + Silicone Isolators',
           engineeringFunction:
-            'Isolates airframe vibration via silicone dampers and compensates pitch, roll, and yaw within ±0.01° using dedicated hollow-shaft gimbal motors.',
+            'Decouples high-frequency airframe harmonics via 4 elastomeric damper balls and stabilizes pitch/roll/yaw within ±0.01°.',
           specs: [
             { label: 'Video Capture', value: '4K / 60 fps 10-Bit' },
             { label: 'Stabilization', value: '±0.01° Angular Precision' },

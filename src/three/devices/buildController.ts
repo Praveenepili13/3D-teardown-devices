@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
-import { createControllerBodyShape, createRoundedRectPlate } from '../geometryHelpers';
+import {
+  buildInstancedMesh,
+  createControllerBodyShape,
+  createRoundedRectPlate,
+  type InstanceTransform,
+} from '../geometryHelpers';
 import { createMaterialFactory, finalizePart } from '../materials';
 import { createBatteryLabelTexture, createPcbTexture } from '../textures';
 
@@ -15,7 +20,7 @@ export function buildController(
   const parts: BuiltPart[] = [];
   const bodyShape = createControllerBodyShape();
 
-  // 1. Matte Top Faceplate Shell (Shell)
+  // 1. Matte Top Faceplate Shell + Menu Pills (Shell)
   {
     const group = new THREE.Group();
     group.position.set(0, 0.24, 0);
@@ -32,19 +37,14 @@ export function buildController(
     );
     topGeo.rotateX(-Math.PI / 2);
     topGeo.center();
+    group.add(new THREE.Mesh(topGeo, factory.mattePlastic(0xe2e8f0, 0.42)));
 
-    const shellMat = factory.mattePlastic(0xe2e8f0, 0.42);
-    const shellMesh = new THREE.Mesh(topGeo, shellMat);
-    group.add(shellMesh);
-
-    // Dark center touchpad / lightbar trim
     const trimGeo = createRoundedRectPlate(0.95, 0.56, 0.05, 0.08, 0.01, 0.01);
     trimGeo.rotateX(-Math.PI / 2);
     const trimMesh = new THREE.Mesh(trimGeo, factory.mattePlastic(0x1e293b, 0.35));
     trimMesh.position.set(0, 0.14, -0.46);
     group.add(trimMesh);
 
-    // Subtle cyan LED status strip
     const ledStrip = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.76, 0.018, 0.03)),
       factory.emissive(0x38bdf8, 0x0ea5e9, 0.85)
@@ -52,23 +52,34 @@ export function buildController(
     ledStrip.position.set(0, 0.165, -0.18);
     group.add(ledStrip);
 
-    // Anti-friction thumbstick bezel rings
-    const ringMat = factory.metal(0x334155, 0.25, 0.85);
-    const leftRing = new THREE.Mesh(
-      factory.trackDisposable(new THREE.TorusGeometry(0.28, 0.024, 12, 32)),
-      ringMat
-    );
-    leftRing.rotation.x = Math.PI / 2;
-    leftRing.position.set(-0.62, 0.16, 0.24);
-    group.add(leftRing);
+    // Create / Options micro-buttons & center Home emblem button
+    const microMat = factory.mattePlastic(0x475569, 0.35);
+    for (const bx of [-0.62, 0.62]) {
+      const pill = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.08, 0.04, 0.16)),
+        microMat
+      );
+      pill.position.set(bx, 0.16, -0.58);
+      group.add(pill);
+    }
 
-    const rightRing = new THREE.Mesh(
-      factory.trackDisposable(new THREE.TorusGeometry(0.28, 0.024, 12, 32)),
-      ringMat
+    const homeBtn = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 20)),
+      factory.mattePlastic(0x0f172a, 0.28)
     );
-    rightRing.rotation.x = Math.PI / 2;
-    rightRing.position.set(0.62, 0.16, 0.24);
-    group.add(rightRing);
+    homeBtn.position.set(0, 0.15, 0.2);
+    group.add(homeBtn);
+
+    const ringMat = factory.metal(0x334155, 0.25, 0.85);
+    for (const sx of [-0.62, 0.62]) {
+      const ring = new THREE.Mesh(
+        factory.trackDisposable(new THREE.TorusGeometry(0.28, 0.024, 12, 32)),
+        ringMat
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(sx, 0.16, 0.24);
+      group.add(ring);
+    }
 
     parts.push(
       finalizePart(
@@ -79,7 +90,7 @@ export function buildController(
           category: 'Exterior Shell',
           material: 'Matte ABS/Polycarbonate + Capacitive Touchpad',
           engineeringFunction:
-            'Forms the upper palm-rest contours, houses the capacitive central touchpad, and guides thumbstick travel via POM anti-friction rings.',
+            'Forms upper palm-rest contours, houses the capacitive touchpad and lightbar diffuser, and guides thumbsticks via POM anti-friction rings.',
           specs: [
             { label: 'Polymer', value: 'ABS + 15% Glass Fiber' },
             { label: 'Touchpad', value: '2-Point Capacitive' },
@@ -94,7 +105,7 @@ export function buildController(
     );
   }
 
-  // 2. Dual Hall-Effect Thumbsticks
+  // 2. Dual Hall-Effect Thumbsticks + Daughterboards + L3/R3 Tact Switches
   {
     const group = new THREE.Group();
     group.position.set(0, 0.16, 0.24);
@@ -103,21 +114,23 @@ export function buildController(
     const domeMat = factory.mattePlastic(0x1e293b, 0.45);
     const gimbalMat = factory.metal(0x94a3b8, 0.28, 0.92);
     const sensorMat = factory.mattePlastic(0x0369a1, 0.35);
+    const pinMat = factory.metal(0xfbbf24, 0.2, 0.96);
 
-    const stickPositions = [-0.62, 0.62];
-    for (const sx of stickPositions) {
+    const pinTransforms: InstanceTransform[] = [];
+
+    for (const sx of [-0.62, 0.62]) {
       const stickUnit = new THREE.Group();
       stickUnit.position.set(sx, 0, 0);
 
-      // Dome base
       const dome = new THREE.Mesh(
-        factory.trackDisposable(new THREE.SphereGeometry(0.22, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+        factory.trackDisposable(
+          new THREE.SphereGeometry(0.22, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5)
+        ),
         domeMat
       );
       dome.position.y = 0.04;
       stickUnit.add(dome);
 
-      // Shaft
       const shaft = new THREE.Mesh(
         factory.trackDisposable(new THREE.CylinderGeometry(0.065, 0.075, 0.24, 20)),
         domeMat
@@ -125,7 +138,6 @@ export function buildController(
       shaft.position.y = 0.22;
       stickUnit.add(shaft);
 
-      // Textured concave rubber cap
       const capRim = new THREE.Mesh(
         factory.trackDisposable(new THREE.TorusGeometry(0.18, 0.036, 12, 28)),
         rubberMat
@@ -141,7 +153,6 @@ export function buildController(
       capCenter.position.y = 0.33;
       stickUnit.add(capCenter);
 
-      // Hall-Effect gimbal module box underneath
       const gimbal = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.32, 0.18, 0.32)),
         gimbalMat
@@ -149,15 +160,47 @@ export function buildController(
       gimbal.position.y = -0.05;
       stickUnit.add(gimbal);
 
-      const hallSensorX = new THREE.Mesh(
+      // Dual X/Y magnetic Hall sensor housings + L3/R3 click switch
+      const hallX = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.06, 0.14, 0.18)),
         sensorMat
       );
-      hallSensorX.position.set(0.18, -0.05, 0);
-      stickUnit.add(hallSensorX);
+      hallX.position.set(0.18, -0.05, 0);
+      stickUnit.add(hallX);
+
+      const hallY = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.14, 0.06)),
+        sensorMat
+      );
+      hallY.position.set(0, -0.05, 0.18);
+      stickUnit.add(hallY);
+
+      const tactL3 = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.08, 0.08, 0.08)),
+        factory.metal(0xcbd5e1, 0.2, 0.9)
+      );
+      tactL3.position.set(-0.18, -0.08, -0.1);
+      stickUnit.add(tactL3);
+
+      // Gold solder pins underneath gimbal
+      for (let p = 0; p < 6; p++) {
+        pinTransforms.push({
+          x: sx - 0.12 + (p % 3) * 0.12,
+          y: -0.17,
+          z: p < 3 ? -0.12 : 0.12,
+        });
+      }
 
       group.add(stickUnit);
     }
+
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 8)),
+        pinMat,
+        pinTransforms
+      )
+    );
 
     parts.push(
       finalizePart(
@@ -168,7 +211,7 @@ export function buildController(
           category: 'Analog Input',
           material: 'TPE Overmold + Magnetic Hall Gimbals',
           engineeringFunction:
-            'Tracks 360° dual-axis deflection contactlessly via neodymium magnets and Hall-effect sensors, eliminating potentiometer drift.',
+            'Tracks 360° dual-axis deflection contactlessly via neodymium magnets, dual X/Y Hall-effect sensors, L3/R3 tactile switches, and 12 gold solder pins.',
           specs: [
             { label: 'Resolution', value: '12-Bit (4096 steps)' },
             { label: 'Centering Spring', value: '0.65 N Linear Return' },
@@ -183,20 +226,20 @@ export function buildController(
     );
   }
 
-  // 3. Action Buttons, D-Pad & Bumpers
+  // 3. Action Buttons, D-Pad, Silicone Conductive Membranes & Bumpers
   {
     const group = new THREE.Group();
     group.position.set(0, 0.24, -0.15);
 
     const buttonBaseMat = factory.mattePlastic(0x1e293b, 0.35);
     const dpadMat = factory.mattePlastic(0x0f172a, 0.38);
+    const siliconeMat = factory.glass(0x94a3b8, 0.48, 1.42);
 
-    // 4 Face action buttons (colored accent rings + glossy caps)
     const abxyOffsets: Array<[number, number, number]> = [
-      [1.08, -0.18, 0x34d399], // Bottom / A
-      [1.28, -0.36, 0xf43f5e], // Right / B
-      [0.88, -0.36, 0x38bdf8], // Left / X
-      [1.08, -0.54, 0xfbbf24], // Top / Y
+      [1.08, -0.18, 0x34d399],
+      [1.28, -0.36, 0xf43f5e],
+      [0.88, -0.36, 0x38bdf8],
+      [1.08, -0.54, 0xfbbf24],
     ];
 
     for (const [bx, bz, accentHex] of abxyOffsets) {
@@ -215,7 +258,16 @@ export function buildController(
       group.add(jewel);
     }
 
-    // Cross D-Pad on left side
+    // Translucent silicone conductive dome membranes beneath ABXY & D-pad
+    for (const mx of [-1.08, 1.08]) {
+      const membrane = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.32, 0.34, 0.035, 24)),
+        siliconeMat
+      );
+      membrane.position.set(mx, 0.01, -0.36);
+      group.add(membrane);
+    }
+
     const dpadH = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.48, 0.11, 0.16)),
       dpadMat
@@ -230,7 +282,6 @@ export function buildController(
     dpadV.position.set(-1.08, 0.12, -0.36);
     group.add(dpadV);
 
-    // Shoulder bumper paddles (L1 / R1)
     for (const side of [-1, 1]) {
       const bumper = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.74, 0.12, 0.22)),
@@ -246,14 +297,14 @@ export function buildController(
         {
           id: 'ctrl-buttons',
           layerIndex: 3,
-          name: 'Tactile Action Buttons & D-Pad',
+          name: 'Action Buttons, D-Pad & Membranes',
           category: 'Digital Input',
-          material: 'Double-Shot Polycarbonate + Silicone Dome',
+          material: 'Double-Shot Polycarbonate + Silicone Domes',
           engineeringFunction:
-            'Transmits crisp 0.7 mm travel actuation to conductive carbon pills and Omron shoulder microswitches.',
+            'Transmits crisp 0.7 mm actuation through translucent elastomer conductive dome membranes onto gold interdigitated PCB contacts.',
           specs: [
             { label: 'Actuation Force', value: '55 gf ± 10 gf' },
-            { label: 'Shoulder Switches', value: 'Tactile Microswitch' },
+            { label: 'Dome Material', value: 'Conductive Silicone' },
             { label: 'Legend Molding', value: 'Double-Shot Insert' },
           ],
           isShell: false,
@@ -265,7 +316,7 @@ export function buildController(
     );
   }
 
-  // 4. Main Logic PCB
+  // 4. Main Logic PCB + 40 Instanced SMD Passives + ZIF Ribbon Connectors + Screws
   {
     const group = new THREE.Group();
     group.position.set(0, 0.02, -0.12);
@@ -273,10 +324,8 @@ export function buildController(
     const pcbTex = createPcbTexture(maxAnisotropy, '#0e2238', '#24588a', '#fbbf24');
     const pcbGeo = createRoundedRectPlate(2.4, 1.15, 0.036, 0.12, 0.004, 0.004);
     pcbGeo.rotateX(-Math.PI / 2);
-    const pcbMesh = new THREE.Mesh(pcbGeo, factory.texturedPbr(pcbTex, 0.46, 0.18));
-    group.add(pcbMesh);
+    group.add(new THREE.Mesh(pcbGeo, factory.texturedPbr(pcbTex, 0.46, 0.18)));
 
-    // Main MCU + Bluetooth SoC
     const chipMat = factory.mattePlastic(0x090d14, 0.28);
     const mcu = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.32, 0.035, 0.32)),
@@ -285,7 +334,6 @@ export function buildController(
     mcu.position.set(0, 0.032, 0.05);
     group.add(mcu);
 
-    // 6-axis IMU Gyro chip
     const imu = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.14, 0.026, 0.14)),
       chipMat
@@ -293,7 +341,13 @@ export function buildController(
     imu.position.set(-0.35, 0.028, 0.25);
     group.add(imu);
 
-    // USB-C top port connector
+    const dac = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.15, 0.024, 0.15)),
+      chipMat
+    );
+    dac.position.set(0.36, 0.028, 0.25);
+    group.add(dac);
+
     const usbC = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.24, 0.09, 0.2)),
       factory.metal(0xcbd5e1, 0.22, 0.94)
@@ -301,7 +355,45 @@ export function buildController(
     usbC.position.set(0, 0.045, -0.52);
     group.add(usbC);
 
-    // Gold contact dome pads for D-pad and ABXY
+    // 40 Instanced SMD ceramic caps & resistors around MCU
+    const smdTransforms: InstanceTransform[] = [];
+    for (let i = 0; i < 40; i++) {
+      const col = i % 10;
+      const row = Math.floor(i / 10);
+      smdTransforms.push({
+        x: -0.55 + col * 0.12,
+        y: 0.025,
+        z: -0.32 + row * 0.1,
+        ry: (i % 2) * (Math.PI / 2),
+      });
+    }
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.035, 0.015, 0.018)),
+        factory.mattePlastic(0xb45309, 0.4),
+        smdTransforms
+      )
+    );
+
+    // 8 Instanced PCB mounting screws
+    const screwTransforms: InstanceTransform[] = [
+      { x: -1.08, y: 0.026, z: -0.45 },
+      { x: 1.08, y: 0.026, z: -0.45 },
+      { x: -1.08, y: 0.026, z: 0.45 },
+      { x: 1.08, y: 0.026, z: 0.45 },
+      { x: -0.42, y: 0.026, z: -0.48 },
+      { x: 0.42, y: 0.026, z: -0.48 },
+      { x: 0, y: 0.026, z: 0.46 },
+      { x: 0, y: 0.026, z: -0.28 },
+    ];
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.026, 0.026, 0.018, 12)),
+        factory.metal(0xe2e8f0, 0.2, 0.95),
+        screwTransforms
+      )
+    );
+
     const goldMat = factory.metal(0xfbbf24, 0.2, 0.96);
     for (const side of [-1.05, 1.05]) {
       const pad = new THREE.Mesh(
@@ -319,13 +411,13 @@ export function buildController(
           layerIndex: 4,
           name: 'Controller Main Logic PCB',
           category: 'Electronics & Wireless',
-          material: '4-Layer FR-4 + ENIG Gold Contact Pads',
+          material: '4-Layer FR-4 + ENIG Gold Pads',
           engineeringFunction:
-            'Processes 1,000 Hz USB-C / Bluetooth 5.3 telemetry, 6-axis gyro motion sensing, and dual PWM haptic motor drivers.',
+            'Processes 1,000 Hz USB-C/Bluetooth telemetry, 6-axis gyro sensing, audio DAC output, and 40 SMD power/filtering micro-components.',
           specs: [
             { label: 'Polling Rate', value: '1,000 Hz Wired / BT' },
             { label: 'Motion IMU', value: '6-Axis Accelerometer/Gyro' },
-            { label: 'Charging Port', value: 'USB 2.0 Type-C' },
+            { label: 'Micro-Passives', value: '40× SMD + 8× Mount Screws' },
           ],
           isShell: false,
         },
@@ -336,7 +428,7 @@ export function buildController(
     );
   }
 
-  // 5. Asymmetric Dual Vibration Motors
+  // 5. Asymmetric ERM Haptic Motors + Adaptive Trigger Worm-Gear Actuators
   {
     const group = new THREE.Group();
     group.position.set(0, -0.06, 0.42);
@@ -346,8 +438,8 @@ export function buildController(
     const wireMat = factory.rubber(0xef4444, 0.8);
 
     const specs: Array<{ x: number; rotZ: number; rings: number }> = [
-      { x: -1.25, rotZ: -0.35, rings: 5 }, // Left heavy motor
-      { x: 1.25, rotZ: 0.35, rings: 2 },   // Right high-frequency motor
+      { x: -1.25, rotZ: -0.35, rings: 5 },
+      { x: 1.25, rotZ: 0.35, rings: 2 },
     ];
 
     for (const { x, rotZ, rings } of specs) {
@@ -355,11 +447,12 @@ export function buildController(
       motor.position.set(x, 0, 0);
       motor.rotation.set(0.65, 0, rotZ);
 
-      const can = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 24)),
-        motorCanMat
+      motor.add(
+        new THREE.Mesh(
+          factory.trackDisposable(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 24)),
+          motorCanMat
+        )
       );
-      motor.add(can);
 
       const shaft = new THREE.Mesh(
         factory.trackDisposable(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 12)),
@@ -368,11 +461,12 @@ export function buildController(
       shaft.position.y = -0.32;
       motor.add(shaft);
 
-      // Eccentric semicircular brass counterweight plates
-      const weightGeo = factory.trackDisposable(
-        new THREE.CylinderGeometry(0.21, 0.21, 0.045 * rings, 20, 1, false, 0, Math.PI)
+      const weight = new THREE.Mesh(
+        factory.trackDisposable(
+          new THREE.CylinderGeometry(0.21, 0.21, 0.045 * rings, 20, 1, false, 0, Math.PI)
+        ),
+        brassWeightMat
       );
-      const weight = new THREE.Mesh(weightGeo, brassWeightMat);
       weight.position.y = -0.32;
       motor.add(weight);
 
@@ -386,19 +480,41 @@ export function buildController(
       group.add(motor);
     }
 
+    // Dual Adaptive Trigger Micro-Gearboxes positioned behind shoulder triggers
+    for (const side of [-1, 1]) {
+      const gearbox = new THREE.Group();
+      gearbox.position.set(side * 1.05, 0.06, -1.12);
+
+      const housing = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.32, 0.16, 0.24)),
+        factory.mattePlastic(0x334155, 0.45)
+      );
+      gearbox.add(housing);
+
+      const microMotor = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.065, 0.065, 0.2, 16)),
+        motorCanMat
+      );
+      microMotor.rotation.z = Math.PI / 2;
+      microMotor.position.set(side * -0.1, 0.04, 0.05);
+      gearbox.add(microMotor);
+
+      group.add(gearbox);
+    }
+
     parts.push(
       finalizePart(
         {
           id: 'ctrl-motors',
           layerIndex: 5,
-          name: 'Asymmetric ERM Haptic Motors',
+          name: 'ERM Rumble & Trigger Actuators',
           category: 'Haptic Feedback',
-          material: 'Brushed Steel DC Cans + Brass Counterweights',
+          material: 'Steel DC Cans + Brass Weights + Worm Gears',
           engineeringFunction:
-            'Generates low-frequency rumble in the heavy left 5-plate rotor and crisp high-frequency pulses in the lighter right 2-plate rotor.',
+            'Combines asymmetric low/high-frequency grip rumble motors with motorized worm-gear adaptive trigger resistance assemblies.',
           specs: [
-            { label: 'Left Rotor Mass', value: '18.4 g (Low-Freq)' },
-            { label: 'Right Rotor Mass', value: '7.2 g (High-Freq)' },
+            { label: 'Left / Right Mass', value: '18.4 g / 7.2 g' },
+            { label: 'Trigger Actuators', value: '2× Micro Worm-Gear DC' },
             { label: 'Drive Voltage', value: '3.6 V PWM' },
           ],
           isShell: false,
@@ -410,7 +526,7 @@ export function buildController(
     );
   }
 
-  // 6. High-Density Li-Po Battery Pack
+  // 6. Li-Po Battery Pack + Cradle
   {
     const group = new THREE.Group();
     group.position.set(0, -0.1, -0.05);
@@ -437,7 +553,6 @@ export function buildController(
     label.position.y = 0.083;
     group.add(label);
 
-    // 3-pin JST connector plug
     const jst = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.08, 0.14)),
       factory.mattePlastic(0xf8fafc, 0.4)
@@ -454,7 +569,7 @@ export function buildController(
           category: 'Power Module',
           material: 'Hard-Shell Polymer Cell + JST-PH Harness',
           engineeringFunction:
-            'Supplies up to 14 hours of wireless play and rapid surge current to both vibration motors via a thermostatic 3-wire harness.',
+            'Supplies up to 14 hours of wireless play and surge current to both grip motors and trigger gearboxes via a thermostatic 3-wire harness.',
           specs: [
             { label: 'Capacity', value: '1,560 mAh / 5.7 Wh' },
             { label: 'Runtime', value: '12–14 Hours' },
@@ -469,7 +584,7 @@ export function buildController(
     );
   }
 
-  // 7. Textured Bottom Housing & Adaptive Triggers (Shell)
+  // 7. Bottom Housing, Triggers & 12 Brass Threaded Inserts (Shell)
   {
     const group = new THREE.Group();
     group.position.set(0, -0.22, 0);
@@ -486,12 +601,8 @@ export function buildController(
     );
     botGeo.rotateX(-Math.PI / 2);
     botGeo.center();
+    group.add(new THREE.Mesh(botGeo, factory.mattePlastic(0x1e293b, 0.65)));
 
-    const botMat = factory.mattePlastic(0x1e293b, 0.65);
-    const botMesh = new THREE.Mesh(botGeo, botMat);
-    group.add(botMesh);
-
-    // L2 / R2 analog triggers protruding at rear shoulders
     const triggerMat = factory.mattePlastic(0x0f172a, 0.36);
     for (const side of [-1, 1]) {
       const trig = new THREE.Mesh(
@@ -504,6 +615,29 @@ export function buildController(
       group.add(trig);
     }
 
+    // 12 Instanced brass heat-set inserts + Torx housing screws
+    const insertTransforms: InstanceTransform[] = [
+      { x: -1.42, y: 0.1, z: -0.95 },
+      { x: 1.42, y: 0.1, z: -0.95 },
+      { x: -1.45, y: 0.1, z: -0.1 },
+      { x: 1.45, y: 0.1, z: -0.1 },
+      { x: -1.35, y: 0.1, z: 0.72 },
+      { x: 1.35, y: 0.1, z: 0.72 },
+      { x: -0.5, y: 0.1, z: 0.2 },
+      { x: 0.5, y: 0.1, z: 0.2 },
+      { x: -0.6, y: 0.1, z: -0.6 },
+      { x: 0.6, y: 0.1, z: -0.6 },
+      { x: 0, y: 0.1, z: 0.25 },
+      { x: 0, y: 0.1, z: -0.7 },
+    ];
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 12)),
+        factory.metal(0xd97706, 0.25, 0.94),
+        insertTransforms
+      )
+    );
+
     parts.push(
       finalizePart(
         {
@@ -511,13 +645,13 @@ export function buildController(
           layerIndex: 7,
           name: 'Textured Lower Chassis & Triggers',
           category: 'Structural Enclosure',
-          material: 'Micro-Textured Nylon Composite + Magnetic Triggers',
+          material: 'Micro-Textured Nylon + Brass Inserts',
           engineeringFunction:
-            'Anchors the vibration motors in the grip cavities, supports the battery cradle, and pivots the L2/R2 Hall-effect analog triggers.',
+            'Anchors the haptic motors, supports the battery cradle via 12 brass heat-set threaded bosses, and pivots the L2/R2 analog triggers.',
           specs: [
             { label: 'Grip Pattern', value: 'Laser-Etched Micro-Dot' },
             { label: 'Trigger Travel', value: '8.5 mm Linear' },
-            { label: 'Fasteners', value: '4× Torx T6 Screws' },
+            { label: 'Mounting Bosses', value: '12× Brass Heat-Set' },
           ],
           isShell: true,
         },

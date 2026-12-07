@@ -128,10 +128,15 @@ export function finalizePart(
 
   group.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
+      const isInstanced = obj instanceof THREE.InstancedMesh;
       obj.userData.partId = meta.id;
       obj.castShadow = !meta.isShell;
       obj.receiveShadow = true;
       meshes.push(obj);
+
+      if (isInstanced) {
+        obj.computeBoundingSphere();
+      }
 
       // Ensure each part owns isolated material instances for independent X-Ray / Isolate opacity fades
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -156,23 +161,25 @@ export function finalizePart(
 
       obj.material = Array.isArray(obj.material) ? isolatedMats : isolatedMats[0];
 
-      // Attach non-raycastable CAD edge highlight lines for hover/selection/X-ray
+      // Attach non-raycastable CAD edge highlight lines for non-instanced primary meshes
       if (obj.geometry) {
         factory.trackDisposable(obj.geometry);
-        const edgesGeo = factory.trackDisposable(new THREE.EdgesGeometry(obj.geometry, 24));
-        const edgeMat = factory.trackDisposable(
-          new THREE.LineBasicMaterial({
-            color: 0x38bdf8,
-            transparent: true,
-            opacity: 0,
-            depthTest: true,
-          })
-        );
-        const lines = new THREE.LineSegments(edgesGeo, edgeMat);
-        lines.raycast = () => {};
-        lines.renderOrder = 15;
-        obj.add(lines);
-        edgeLines.push(lines);
+        if (!isInstanced) {
+          const edgesGeo = factory.trackDisposable(new THREE.EdgesGeometry(obj.geometry, 24));
+          const edgeMat = factory.trackDisposable(
+            new THREE.LineBasicMaterial({
+              color: 0x38bdf8,
+              transparent: true,
+              opacity: 0,
+              depthTest: true,
+            })
+          );
+          const lines = new THREE.LineSegments(edgesGeo, edgeMat);
+          lines.raycast = () => {};
+          lines.renderOrder = 15;
+          obj.add(lines);
+          edgeLines.push(lines);
+        }
       }
     }
   });
