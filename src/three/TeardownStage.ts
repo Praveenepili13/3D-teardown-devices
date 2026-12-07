@@ -1,0 +1,718 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import type {
+  BuiltDevice,
+  BuiltPart,
+  ComponentMeta,
+  DeviceId,
+  PartStatusSnapshot,
+} from '../types/teardown';
+import { buildController } from './devices/buildController';
+import { buildDrone } from './devices/buildDrone';
+import { buildSmartphone } from './devices/buildSmartphone';
+import { buildWatch } from './devices/buildWatch';
+import { createContactShadowTexture } from './textures';
+
+export interface StageCallbacks {
+  onSelectPart: (meta: ComponentMeta | null, isExploded: boolean) => void;
+  onHoverPart: (meta: ComponentMeta | null, isExploded: boolean) => void;
+  onDeviceLoaded: (parts: ComponentMeta[], statuses: PartStatusSnapshot[]) => void;
+  onPartsChanged: (statuses: PartStatusSnapshot[]) => void;
+  onContextLost: (lost: boolean) => void;
+}
+
+const _vec3A = new THREE.Vector3();
+const _vec3B = new THREE.Vector3();
+const _colorA = new THREE.Color();
+
+export class TeardownStage {
+  private container: HTMLElement;
+  private callbacks: StageCallbacks;
+  private isSoftwareGl: boolean;
+  private maxAnisotropy: number;
+
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private controls: OrbitControls;
+  private envRT: THREE.WebGLRenderTarget;
+  private shadowTex: THREE.CanvasTexture;
+
+  private currentDevice: BuiltDevice | null = null;
+  private globalExplode = 0;
+  private xrayMode = false;
+  private selectedPartId: string | null = null;
+  private hoveredPartId: string | null = null;
+  private isolatedPartId: string | null = null;
+  private watchRunning = true;
+
+  private raycaster = new THREE.Raycaster();
+  private pointerNdc = new THREE.Vector2();
+  private pointerDownPos = { x: 0, y: 0 };
+  private lastHoverCheck = 0;
+
+  private camAnimating = false;
+  private camTargetPos = new THREE.Vector3();
+  private camTargetLook = new THREE.Vector3();
+
+  private clock = new THREE.Clock();
+  private elapsedMechanism = 0;
+  private frameId = 0;
+  private renderBusy = false;
+  private renderDirty = false;
+  private disposed = false;
+
+  private resizeObserver: ResizeObserver;
+
+  constructor(container: HTMLElement, callbacks: StageCallbacks) {
+    this.container = container;
+    this.callbacks = callbacks;
+
+    this.isSoftwareGl = (() => {
+      const probeCanvas = document.createElement('canvas');
+      const gl = probeCanvas.getContext('webgl2');
+      if (!gl) return true;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      const gpu = String(gl.getParameter(param));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    })();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+    );
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.maxAnisotropy = this.isSoftwareGl
+      ? 1
+      : Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    this.renderer.setSize(width, height);
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+    container.appendChild(this.renderer.domElement);
+
+    // Scene & Fog
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0b0e14);
+    this.scene.fog = new THREE.FogExp2(0x0b0e14, 0.028);
+
+    // Camera
+    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    this.camera.position.set(3.3, 2.75, 4.7);
+
+    // Studio Environment Reflections
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const roomEnv = new RoomEnvironment();
+    this.envRT = pmrem.fromScene(roomEnv, 0.04);
+    this.scene.environment = this.envRT.texture;
+    roomEnv.dispose();
+    pmrem.dispose();
+
+    // Workshop Lighting Rig
+    this.setupLighting();
+
+    // Studio Floor, Calibration Grid & Contact Shadow
+    this.shadowTex = createContactShadowTexture();
+    this.setupWorkshopFloor();
+
+    // OrbitControls
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = !this.isSoftwareGl;
+    this.controls.dampingFactor = 0.065;
+    this.controls.minDistance = 2.0;
+    this.controls.maxDistance = 12.0;
+    this.controls.maxPolarAngle = Math.PI * 0.49;
+    this.controls.target.set(0, 2.0, 0);
+
+    this.controls.addEventListener('start', () => {
+      this.camAnimating = false;
+    });
+    this.controls.addEventListener('change', () => {
+      this.requestRender();
+    });
+
+    // Event bindings
+    this.bindEvents();
+
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(this.container);
+  }
+
+  private setupLighting(): void {
+    // Cool sky / dark slate workshop ground fill
+    const hemi = new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.72);
+    this.scene.add(hemi);
+
+    // Warm primary key light
+    const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.1);
+    keyLight.position.set(4.5, 7.5, 4.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 20;
+    const d = 4.5;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.02;
+    this.scene.add(keyLight);
+
+    // Cool rim backlight for silhouette separation
+    const rimLight = new THREE.DirectionalLight(0xbae6fd, 1.15);
+    rimLight.position.set(-5.0, 4.2, -5.0);
+    this.scene.add(rimLight);
+
+    // Studio softbox panels (skip on software WebGL for performance)
+    if (!this.isSoftwareGl) {
+      RectAreaLightUniformsLib.init();
+      const leftSoftbox = new THREE.RectAreaLight(0xe0f2fe, 2.8, 3.5, 2.2);
+      leftSoftbox.position.set(-4.2, 3.4, 2.4);
+      leftSoftbox.lookAt(0, 2.0, 0);
+      this.scene.add(leftSoftbox);
+
+      const rightSoftbox = new THREE.RectAreaLight(0xfff7ed, 2.2, 3.2, 2.0);
+      rightSoftbox.position.set(4.2, 3.0, -2.2);
+      rightSoftbox.lookAt(0, 2.0, 0);
+      this.scene.add(rightSoftbox);
+    }
+  }
+
+  private setupWorkshopFloor(): void {
+    const floorGeo = new THREE.PlaneGeometry(60, 60);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0b0e14,
+      roughness: 0.88,
+      metalness: 0.12,
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.position.y = -0.025;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Dual-scale calibration workshop grid
+    const gridMajor = new THREE.GridHelper(32, 32, 0x263246, 0x171f2e);
+    gridMajor.position.y = 0.0;
+    const gridMats = Array.isArray(gridMajor.material)
+      ? gridMajor.material
+      : [gridMajor.material];
+    for (const m of gridMats) {
+      m.transparent = true;
+      m.opacity = 0.6;
+      m.polygonOffset = true;
+      m.polygonOffsetFactor = -1;
+      m.polygonOffsetUnits = -1;
+    }
+    this.scene.add(gridMajor);
+
+    // Soft radial contact shadow beneath device
+    const contactGeo = new THREE.PlaneGeometry(5.5, 5.5);
+    contactGeo.rotateX(-Math.PI / 2);
+    const contactMat = new THREE.MeshBasicMaterial({
+      map: this.shadowTex,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+    });
+    const contactShadow = new THREE.Mesh(contactGeo, contactMat);
+    contactShadow.position.y = 0.015;
+    this.scene.add(contactShadow);
+  }
+
+  private onPointerDown = (e: PointerEvent) => {
+    this.pointerDownPos = { x: e.clientX, y: e.clientY };
+  };
+
+  private onPointerMove = (e: PointerEvent) => {
+    const now = performance.now();
+    if (now - this.lastHoverCheck < 28) return;
+    this.lastHoverCheck = now;
+
+    this.updatePointerNdc(e);
+    const hit = this.pickPart();
+    const nextHoverId = hit ? hit.meta.id : null;
+
+    if (nextHoverId !== this.hoveredPartId) {
+      this.hoveredPartId = nextHoverId;
+      this.renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
+      this.callbacks.onHoverPart(
+        hit ? hit.meta : null,
+        hit ? this.isPartExploded(hit) : false
+      );
+      this.requestRender();
+    }
+  };
+
+  private onPointerUp = (e: PointerEvent) => {
+    const dx = e.clientX - this.pointerDownPos.x;
+    const dy = e.clientY - this.pointerDownPos.y;
+    if (Math.hypot(dx, dy) > 6) return; // User was orbiting/panning
+
+    this.updatePointerNdc(e);
+    const hit = this.pickPart();
+    if (!hit) {
+      if (this.selectedPartId && !this.isolatedPartId) {
+        this.selectedPartId = null;
+        this.callbacks.onSelectPart(null, false);
+        this.requestRender();
+      }
+      return;
+    }
+
+    // Tap-to-Dismantle & Reassemble + Select in Inspector
+    const currentlyExploded = this.isPartExploded(hit);
+    hit.overrideExplode = currentlyExploded ? 0 : 1;
+    this.selectedPartId = hit.meta.id;
+
+    this.callbacks.onSelectPart(hit.meta, !currentlyExploded);
+    this.emitPartStatuses();
+    this.requestRender();
+  };
+
+  private onContextLost = (e: Event) => {
+    e.preventDefault();
+    this.callbacks.onContextLost(true);
+  };
+
+  private onContextRestored = () => {
+    this.callbacks.onContextLost(false);
+    this.requestRender();
+  };
+
+  private bindEvents(): void {
+    const el = this.renderer.domElement;
+    el.addEventListener('pointerdown', this.onPointerDown);
+    el.addEventListener('pointermove', this.onPointerMove);
+    el.addEventListener('pointerup', this.onPointerUp);
+    el.addEventListener('webglcontextlost', this.onContextLost);
+    el.addEventListener('webglcontextrestored', this.onContextRestored);
+  }
+
+  private updatePointerNdc(e: PointerEvent): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  private pickPart(): BuiltPart | null {
+    if (!this.currentDevice) return null;
+
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    const candidateMeshes: THREE.Mesh[] = [];
+    for (const part of this.currentDevice.parts) {
+      if (this.isolatedPartId && part.meta.id !== this.isolatedPartId) continue;
+      if (!part.group.visible) continue;
+      for (const m of part.meshes) {
+        candidateMeshes.push(m);
+      }
+    }
+
+    const hits = this.raycaster.intersectObjects(candidateMeshes, false);
+    if (hits.length === 0) return null;
+
+    // When X-Ray mode is active and not isolated, allow clicking through semi-transparent outer shells to internal parts behind them
+    if (this.xrayMode && !this.isolatedPartId) {
+      const internalHit = hits.find((h) => {
+        const part = this.findPart(h.object.userData.partId);
+        return part && !part.meta.isShell;
+      });
+      if (internalHit) {
+        return this.findPart(internalHit.object.userData.partId) ?? null;
+      }
+    }
+
+    return this.findPart(hits[0].object.userData.partId) ?? null;
+  }
+
+  private findPart(id: string | undefined): BuiltPart | undefined {
+    if (!id || !this.currentDevice) return undefined;
+    return this.currentDevice.parts.find((p) => p.meta.id === id);
+  }
+
+  private isPartExploded(part: BuiltPart): boolean {
+    const target = part.overrideExplode !== null ? part.overrideExplode : this.globalExplode;
+    return target >= 0.5;
+  }
+
+  private emitPartStatuses(): void {
+    if (!this.currentDevice) return;
+    this.callbacks.onPartsChanged(
+      this.currentDevice.parts.map((p) => ({
+        id: p.meta.id,
+        isExploded: this.isPartExploded(p),
+      }))
+    );
+  }
+
+  public loadDevice(deviceId: DeviceId): void {
+    if (this.currentDevice) {
+      this.scene.remove(this.currentDevice.root);
+      this.currentDevice.dispose();
+      this.currentDevice = null;
+    }
+
+    let built: BuiltDevice;
+    switch (deviceId) {
+      case 'smartphone':
+        built = buildSmartphone(this.isSoftwareGl, this.maxAnisotropy);
+        break;
+      case 'watch':
+        built = buildWatch(this.isSoftwareGl, this.maxAnisotropy);
+        break;
+      case 'controller':
+        built = buildController(this.isSoftwareGl, this.maxAnisotropy);
+        break;
+      case 'drone':
+        built = buildDrone(this.isSoftwareGl, this.maxAnisotropy);
+        break;
+    }
+
+    this.currentDevice = built;
+    this.selectedPartId = null;
+    this.hoveredPartId = null;
+    this.isolatedPartId = null;
+    this.globalExplode = 0;
+
+    this.scene.add(built.root);
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    // Smooth camera reset to hero angle for this device
+    this.camera.position.copy(built.defaultCameraPosition);
+    this.controls.target.copy(built.defaultCameraTarget);
+    this.controls.update();
+    this.camAnimating = false;
+
+    this.callbacks.onSelectPart(null, false);
+    this.callbacks.onHoverPart(null, false);
+    this.callbacks.onDeviceLoaded(
+      built.parts.map((p) => p.meta),
+      built.parts.map((p) => ({ id: p.meta.id, isExploded: false }))
+    );
+
+    this.clock.getDelta();
+    this.requestRender();
+  }
+
+  public setGlobalExplode(value01: number): void {
+    this.globalExplode = THREE.MathUtils.clamp(value01, 0, 1);
+    if (this.currentDevice) {
+      for (const part of this.currentDevice.parts) {
+        part.overrideExplode = null;
+      }
+      this.emitPartStatuses();
+      if (this.selectedPartId) {
+        const sel = this.findPart(this.selectedPartId);
+        if (sel) this.callbacks.onSelectPart(sel.meta, this.isPartExploded(sel));
+      }
+    }
+    this.requestRender();
+  }
+
+  public setXrayMode(enabled: boolean): void {
+    this.xrayMode = enabled;
+    this.requestRender();
+  }
+
+  public setIsolatePart(partId: string | null): void {
+    this.isolatedPartId = partId;
+    if (partId) {
+      this.selectedPartId = partId;
+      const part = this.findPart(partId);
+      if (part) {
+        // Focus camera gently toward the isolated part's current world center
+        part.group.getWorldPosition(_vec3A);
+        this.camTargetLook.copy(_vec3A);
+        _vec3B.copy(this.camera.position).sub(this.controls.target);
+        this.camTargetPos.copy(_vec3A).add(_vec3B);
+        this.camAnimating = true;
+      }
+    }
+    this.requestRender();
+  }
+
+  public selectPartById(partId: string | null): void {
+    this.selectedPartId = partId;
+    if (!partId) {
+      this.isolatedPartId = null;
+      this.callbacks.onSelectPart(null, false);
+    } else {
+      const part = this.findPart(partId);
+      if (part) {
+        if (this.isolatedPartId) {
+          this.isolatedPartId = partId;
+        }
+        this.callbacks.onSelectPart(part.meta, this.isPartExploded(part));
+      }
+    }
+    this.requestRender();
+  }
+
+  public togglePartDismantle(partId: string): void {
+    const part = this.findPart(partId);
+    if (!part) return;
+    const currentlyExploded = this.isPartExploded(part);
+    part.overrideExplode = currentlyExploded ? 0 : 1;
+    this.callbacks.onSelectPart(part.meta, !currentlyExploded);
+    this.emitPartStatuses();
+    this.requestRender();
+  }
+
+  public setWatchMovementRunning(running: boolean): void {
+    this.watchRunning = running;
+    this.clock.getDelta();
+    this.requestRender();
+  }
+
+  public resetCameraView(): void {
+    if (!this.currentDevice) return;
+    this.camTargetPos.copy(this.currentDevice.defaultCameraPosition);
+    this.camTargetLook.copy(this.currentDevice.defaultCameraTarget);
+    this.camAnimating = true;
+    this.requestRender();
+  }
+
+  private handleResize(): void {
+    if (this.disposed) return;
+    const width = this.container.clientWidth || window.innerWidth;
+    const height = this.container.clientHeight || window.innerHeight;
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height);
+    this.requestRender();
+  }
+
+  private stepSimulation(dt: number): boolean {
+    let needsMoreFrames = false;
+
+    // 1. Camera preset damping
+    if (this.camAnimating) {
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.camTargetPos.x, 7.5, dt);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, this.camTargetPos.y, 7.5, dt);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, this.camTargetPos.z, 7.5, dt);
+
+      this.controls.target.x = THREE.MathUtils.damp(this.controls.target.x, this.camTargetLook.x, 7.5, dt);
+      this.controls.target.y = THREE.MathUtils.damp(this.controls.target.y, this.camTargetLook.y, 7.5, dt);
+      this.controls.target.z = THREE.MathUtils.damp(this.controls.target.z, this.camTargetLook.z, 7.5, dt);
+
+      const posDist = this.camera.position.distanceTo(this.camTargetPos);
+      const lookDist = this.controls.target.distanceTo(this.camTargetLook);
+      if (posDist < 0.008 && lookDist < 0.008) {
+        this.camera.position.copy(this.camTargetPos);
+        this.controls.target.copy(this.camTargetLook);
+        this.camAnimating = false;
+      } else {
+        needsMoreFrames = true;
+      }
+    }
+
+    const controlsChanged = this.controls.update();
+    if (controlsChanged) {
+      needsMoreFrames = true;
+    }
+
+    // 2. Device parts explode, X-ray, Isolate & Edge highlight damping
+    if (this.currentDevice) {
+      for (const part of this.currentDevice.parts) {
+        const targetExplode =
+          part.overrideExplode !== null ? part.overrideExplode : this.globalExplode;
+
+        if (Math.abs(part.currentExplode - targetExplode) > 0.0008) {
+          part.currentExplode = THREE.MathUtils.damp(part.currentExplode, targetExplode, 9.0, dt);
+          needsMoreFrames = true;
+        } else {
+          part.currentExplode = targetExplode;
+        }
+
+        part.group.position
+          .copy(part.basePosition)
+          .addScaledVector(part.explodeOffset, part.currentExplode);
+
+        // Compute target opacity factor based on Isolate & X-Ray modes
+        let targetOpacity = 1.0;
+        if (this.isolatedPartId) {
+          targetOpacity = part.meta.id === this.isolatedPartId ? 1.0 : 0.0;
+        } else if (this.xrayMode && part.meta.isShell) {
+          targetOpacity = 0.16;
+        }
+
+        if (Math.abs(part.currentOpacityFactor - targetOpacity) > 0.004) {
+          part.currentOpacityFactor = THREE.MathUtils.damp(
+            part.currentOpacityFactor,
+            targetOpacity,
+            11.0,
+            dt
+          );
+          needsMoreFrames = true;
+        } else {
+          part.currentOpacityFactor = targetOpacity;
+        }
+
+        part.group.visible = part.currentOpacityFactor > 0.015;
+
+        const isSelected = this.selectedPartId === part.meta.id;
+        const isHovered = this.hoveredPartId === part.meta.id;
+        const isXrayShell = this.xrayMode && part.meta.isShell && !this.isolatedPartId;
+
+        for (const track of part.materialTracks) {
+          const mat = track.material;
+          const nextOpacity = track.baseOpacity * part.currentOpacityFactor;
+          const forceTransparent = part.currentOpacityFactor < 0.99 || track.baseTransparent;
+
+          if (mat.transparent !== forceTransparent) {
+            mat.transparent = forceTransparent;
+            mat.needsUpdate = true;
+          }
+          mat.opacity = nextOpacity;
+          mat.depthWrite = isXrayShell || part.currentOpacityFactor < 0.92 ? false : track.baseDepthWrite;
+
+          if ('emissive' in mat && mat.emissive instanceof THREE.Color) {
+            const stdMat = mat as THREE.MeshStandardMaterial;
+            if (isSelected) {
+              _colorA.setHex(track.baseEmissiveHex).lerp(_colorA.setHex(0x0ea5e9), 0.25);
+              stdMat.emissive.setHex(track.baseEmissiveHex === 0 ? 0x075985 : track.baseEmissiveHex);
+              stdMat.emissiveIntensity = Math.max(track.baseEmissiveIntensity, 0.32);
+            } else if (isHovered) {
+              stdMat.emissive.setHex(track.baseEmissiveHex === 0 ? 0x0c4a6e : track.baseEmissiveHex);
+              stdMat.emissiveIntensity = Math.max(track.baseEmissiveIntensity, 0.22);
+            } else {
+              stdMat.emissive.setHex(track.baseEmissiveHex);
+              stdMat.emissiveIntensity = track.baseEmissiveIntensity;
+            }
+          }
+        }
+
+        // Edge highlight lines
+        let targetEdgeOpacity = 0;
+        let edgeHex = 0x38bdf8;
+        if (part.group.visible) {
+          if (isSelected) {
+            targetEdgeOpacity = 0.9;
+            edgeHex = 0xfbbf24;
+          } else if (isHovered) {
+            targetEdgeOpacity = 0.85;
+            edgeHex = 0x38bdf8;
+          } else if (isXrayShell) {
+            targetEdgeOpacity = 0.28;
+            edgeHex = 0x64748b;
+          }
+        }
+
+        for (const line of part.edgeLines) {
+          const lMat = line.material as THREE.LineBasicMaterial;
+          lMat.color.setHex(edgeHex);
+          if (Math.abs(lMat.opacity - targetEdgeOpacity) > 0.01) {
+            lMat.opacity = THREE.MathUtils.damp(lMat.opacity, targetEdgeOpacity, 14, dt);
+            needsMoreFrames = true;
+          } else {
+            lMat.opacity = targetEdgeOpacity;
+          }
+          line.visible = lMat.opacity > 0.01;
+        }
+      }
+
+      // Watch mechanical escapement & gear train kinematics
+      if (this.currentDevice.mechanisms && this.currentDevice.mechanisms.length > 0 && this.watchRunning) {
+        this.elapsedMechanism += dt;
+        for (const mech of this.currentDevice.mechanisms) {
+          mech.update(this.elapsedMechanism, dt, true);
+        }
+        needsMoreFrames = true;
+      }
+    }
+
+    return needsMoreFrames;
+  }
+
+  private afterDraw(cb: () => void): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) {
+        if (sync) gl.deleteSync(sync);
+        return;
+      }
+      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  }
+
+  public requestRender(): void {
+    if (this.disposed) return;
+    if (this.renderBusy) {
+      this.renderDirty = true;
+      return;
+    }
+    this.renderBusy = true;
+    this.frameId = requestAnimationFrame(() => {
+      if (this.disposed) return;
+      this.renderDirty = false;
+      const dt = Math.min(this.clock.getDelta(), 0.05);
+      const keepAnimating = this.stepSimulation(dt);
+      this.renderer.render(this.scene, this.camera);
+
+      const done = () => {
+        this.renderBusy = false;
+        if (this.renderDirty || keepAnimating) {
+          this.requestRender();
+        }
+      };
+
+      if (this.isSoftwareGl) {
+        this.afterDraw(done);
+      } else {
+        done();
+      }
+    });
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+    this.resizeObserver.disconnect();
+
+    const el = this.renderer.domElement;
+    el.removeEventListener('pointerdown', this.onPointerDown);
+    el.removeEventListener('pointermove', this.onPointerMove);
+    el.removeEventListener('pointerup', this.onPointerUp);
+    el.removeEventListener('webglcontextlost', this.onContextLost);
+    el.removeEventListener('webglcontextrestored', this.onContextRestored);
+
+    if (this.currentDevice) {
+      this.currentDevice.dispose();
+    }
+    this.envRT.dispose();
+    this.shadowTex.dispose();
+    this.controls.dispose();
+    this.renderer.dispose();
+    if (el.parentNode) {
+      el.parentNode.removeChild(el);
+    }
+  }
+}
