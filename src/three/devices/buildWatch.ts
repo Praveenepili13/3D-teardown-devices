@@ -20,7 +20,7 @@ export function buildWatch(
   const parts: BuiltPart[] = [];
   const mechanisms: AnimatedMechanism[] = [];
 
-  // 1. Domed Sapphire Crystal & 120-Tooth Ratchet Bezel (Shell)
+  // 1. Domed Sapphire Crystal & 60-Flute Knurled Bezel (Shell)
   {
     const group = new THREE.Group();
     group.position.set(0, 0.24, 0);
@@ -37,7 +37,6 @@ export function buildWatch(
       new THREE.Mesh(factory.trackDisposable(new THREE.LatheGeometry(bezelPts, 64)), steelMat)
     );
 
-    // 60 Instanced fluted knurl grips around outer bezel rim
     const knurlTransforms: InstanceTransform[] = [];
     for (let k = 0; k < 60; k++) {
       const a = (k / 60) * Math.PI * 2;
@@ -63,7 +62,6 @@ export function buildWatch(
     insertMesh.position.y = 0.162;
     group.add(insertMesh);
 
-    // Luminous 12 o'clock ceramic pearl pip
     const pip = new THREE.Mesh(
       factory.trackDisposable(new THREE.SphereGeometry(0.032, 16, 12)),
       factory.emissive(0xd9f99d, 0x86efac, 0.5)
@@ -71,7 +69,6 @@ export function buildWatch(
     pip.position.set(0, 0.168, -1.28);
     group.add(pip);
 
-    // Domed sapphire crystal
     const crystalPts: THREE.Vector2[] = [];
     const steps = 16;
     for (let i = 0; i <= steps; i++) {
@@ -106,7 +103,7 @@ export function buildWatch(
           isShell: true,
         },
         group,
-        new THREE.Vector3(0, 1.85, 0),
+        new THREE.Vector3(0, 2.05, 0),
         factory
       )
     );
@@ -172,7 +169,6 @@ export function buildWatch(
     secPivot.add(secNeedle);
     group.add(secPivot);
 
-    // Sub-seconds hand at 6 o'clock register
     const subSecPivot = new THREE.Group();
     subSecPivot.position.set(0, 0.016, 0.39);
     const subNeedle = new THREE.Mesh(
@@ -200,7 +196,7 @@ export function buildWatch(
           category: 'Time Indication',
           material: 'Rhodium-Plated Brass + Super-LumiNova',
           engineeringFunction:
-            'Friction-fitted onto concentric cannon pinion, hour wheel, and fourth-wheel arbors alongside an independent 6-o’clock sub-seconds indicator.',
+            'Friction-fitted onto concentric cannon pinion, hour wheel, and fourth-wheel arbors alongside a 6-o’clock sub-seconds register.',
           specs: [
             { label: 'Finish', value: 'Diamond-Cut Bevel' },
             { label: 'Lume Compound', value: 'Strontium Aluminate' },
@@ -209,13 +205,13 @@ export function buildWatch(
           isShell: false,
         },
         group,
-        new THREE.Vector3(0, 1.32, 0),
+        new THREE.Vector3(0, 1.48, 0),
         factory
       )
     );
   }
 
-  // 3. Guilloché Enamel Dial + Applied Indices + Chapter Ring
+  // 3. Guilloché Enamel Dial + Applied Indices + Lume Plots
   {
     const group = new THREE.Group();
     group.position.set(0, 0.11, 0);
@@ -236,7 +232,6 @@ export function buildWatch(
     dialTop.position.y = 0.014;
     group.add(dialTop);
 
-    // Applied gold sub-seconds chapter bezel
     const subRing = new THREE.Mesh(
       factory.trackDisposable(new THREE.TorusGeometry(0.23, 0.012, 10, 32)),
       factory.metal(0xd4af37, 0.16, 0.96)
@@ -295,7 +290,7 @@ export function buildWatch(
           isShell: false,
         },
         group,
-        new THREE.Vector3(0, 0.72, 0),
+        new THREE.Vector3(0, 0.92, 0),
         factory
       )
     );
@@ -354,14 +349,11 @@ export function buildWatch(
     balanceGroup.add(hairspring);
     group.add(balanceGroup);
 
-    // Swiss lever pallet fork with twin ruby impulse stones
     const palletPivot = new THREE.Group();
     palletPivot.position.set(-0.2, -0.005, 0.14);
-    const forkArm = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.22, 0.012, 0.024)),
-      steelMat
+    palletPivot.add(
+      new THREE.Mesh(factory.trackDisposable(new THREE.BoxGeometry(0.22, 0.012, 0.024)), steelMat)
     );
-    palletPivot.add(forkArm);
     for (const pz of [-0.035, 0.035]) {
       const palletStone = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.03, 0.016, 0.018)),
@@ -419,13 +411,13 @@ export function buildWatch(
           isShell: false,
         },
         group,
-        new THREE.Vector3(0.75, 0.28, -0.35),
+        new THREE.Vector3(0.75, 0.35, -0.35),
         factory
       )
     );
   }
 
-  // 5. Mainspring Barrel, Gear Train + 16 Ruby Jewels + 20 Blued Screws
+  // 5. Mainspring Barrel, Gear Train + 18 Ruby Jewels + 24 Blued Screws
   {
     const group = new THREE.Group();
     group.position.set(-0.22, -0.06, 0.12);
@@ -474,11 +466,10 @@ export function buildWatch(
     mainplate.position.set(0.22, -0.09, -0.12);
     group.add(mainplate);
 
-    // 16 Instanced Synthetic Ruby Jewel Bearings across bridges & train
     const jewelTransforms: InstanceTransform[] = [];
-    for (let j = 0; j < 16; j++) {
-      const a = (j / 16) * Math.PI * 2;
-      const r = 0.28 + (j % 3) * 0.24;
+    for (let j = 0; j < 18; j++) {
+      const a = (j / 18) * Math.PI * 2;
+      const r = 0.26 + (j % 3) * 0.25;
       jewelTransforms.push({
         x: 0.22 + Math.cos(a) * r,
         y: -0.058,
@@ -493,11 +484,10 @@ export function buildWatch(
       )
     );
 
-    // 20 Instanced Heat-Blued Steel Movement Screws
     const screwTransforms: InstanceTransform[] = [];
-    for (let s = 0; s < 20; s++) {
-      const a = (s / 20) * Math.PI * 2 + 0.15;
-      const r = 0.72 + (s % 2) * 0.18;
+    for (let s = 0; s < 24; s++) {
+      const a = (s / 24) * Math.PI * 2 + 0.15;
+      const r = 0.7 + (s % 2) * 0.19;
       screwTransforms.push({
         x: 0.22 + Math.cos(a) * r,
         y: -0.056,
@@ -512,7 +502,6 @@ export function buildWatch(
       )
     );
 
-    // Winding stem & fluted crown
     const stem = new THREE.Mesh(
       factory.trackDisposable(new THREE.CylinderGeometry(0.032, 0.032, 0.55, 16)),
       steelMat
@@ -543,33 +532,96 @@ export function buildWatch(
         {
           id: 'watch-geartrain',
           layerIndex: 5,
-          name: 'Mainspring Barrel, Gear Train & Jewels',
+          name: 'Mainspring Barrel & Gear Train',
           category: 'Power & Transmission',
-          material: 'Nivaflex Mainspring + Gilded Brass + Corundum',
+          material: 'Nivaflex Mainspring + Gilded Brass + Rubies',
           engineeringFunction:
-            'Stores 72 hours of torque inside the ratchet barrel and routes energy across spoked brass gears pivoted in 16 visible ruby bearings and 20 blued screws.',
+            'Stores 72 hours of torque inside the ratchet barrel and transmits velocity across spoked brass wheels pivoted in 18 ruby bearings and 24 blued screws.',
           specs: [
             { label: 'Power Reserve', value: '72 Hours' },
             { label: 'Jewel Bearings', value: '31 Synthetic Rubies' },
-            { label: 'Fasteners', value: '20× Heat-Blued Screws' },
+            { label: 'Fasteners', value: '24× Heat-Blued Screws' },
           ],
           isShell: false,
         },
         group,
-        new THREE.Vector3(-0.35, -0.62, 0.2),
+        new THREE.Vector3(-0.35, -0.35, 0.2),
         factory
       )
     );
   }
 
-  // 6. Exhibition Caseback, Lugs, Spring-Bars & Tungsten Winding Rotor (Shell)
+  // 6. 22K Gold Openworked Automatic Winding Rotor (Dedicated Layer!)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, -0.2, 0);
+
+    const goldMat = factory.metal(0xd4af37, 0.16, 0.96, 0.7);
+    const steelMat = factory.metal(0xe2e8f0, 0.18, 0.96);
+
+    const rotorPivot = new THREE.Group();
+    // Heavy peripheral oscillating arc
+    const outerArc = new THREE.Mesh(
+      factory.trackDisposable(
+        new THREE.CylinderGeometry(0.95, 0.95, 0.04, 36, 1, false, 0, Math.PI * 0.95)
+      ),
+      goldMat
+    );
+    rotorPivot.add(outerArc);
+
+    // 7 Ceramic ball bearings inside central rotor race
+    const ballTransforms: InstanceTransform[] = [];
+    for (let b = 0; b < 7; b++) {
+      const a = (b / 7) * Math.PI * 2;
+      ballTransforms.push({ x: Math.cos(a) * 0.12, y: 0, z: Math.sin(a) * 0.12 });
+    }
+    rotorPivot.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.SphereGeometry(0.025, 10, 8)),
+        steelMat,
+        ballTransforms
+      )
+    );
+    group.add(rotorPivot);
+
+    mechanisms.push({
+      update: (elapsed, _delta, active) => {
+        if (!active) return;
+        rotorPivot.rotation.y = Math.sin(elapsed * 0.65) * 0.5;
+      },
+    });
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'watch-rotor',
+          layerIndex: 6,
+          name: '22K Gold Openworked Winding Rotor',
+          category: 'Automatic Winding',
+          material: '22K Solid Gold + 7 Ceramic Ball Bearings',
+          engineeringFunction:
+            'Harvests wrist kinetic energy bidirectionally across 7 frictionless silicon-nitride ball bearings to wind the mainspring barrel.',
+          specs: [
+            { label: 'Rotor Alloy', value: '22K Au916 High-Density' },
+            { label: 'Bearing Race', value: '7× Si₃N₄ Ceramic Balls' },
+            { label: 'Winding Mode', value: 'Bidirectional Reverser' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, -0.95, 0),
+        factory
+      )
+    );
+  }
+
+  // 7. Exhibition Caseback & Middle Case (Shell)
   {
     const group = new THREE.Group();
     group.position.set(0, -0.1, 0);
 
     const caseMat = factory.metal(0xb8c1cc, 0.22, 0.96, 0.7);
     const darkSteelMat = factory.metal(0x64748b, 0.32, 0.92);
-    const goldRotorMat = factory.metal(0xd4af37, 0.18, 0.96, 0.65);
 
     const casePts = [
       new THREE.Vector2(1.18, -0.22),
@@ -599,7 +651,6 @@ export function buildWatch(
       group.add(lug);
     }
 
-    // Spring-bars spanning top and bottom lugs
     for (const sz of [-1.62, 1.62]) {
       const bar = new THREE.Mesh(
         factory.trackDisposable(new THREE.CylinderGeometry(0.032, 0.032, 1.04, 14)),
@@ -609,25 +660,6 @@ export function buildWatch(
       bar.position.set(0, -0.02, sz);
       group.add(bar);
     }
-
-    // Oscillating Automatic Winding Rotor inside exhibition caseback
-    const rotorPivot = new THREE.Group();
-    rotorPivot.position.y = -0.17;
-    const rotorArc = new THREE.Mesh(
-      factory.trackDisposable(
-        new THREE.CylinderGeometry(0.92, 0.92, 0.035, 36, 1, false, 0, Math.PI * 0.9)
-      ),
-      goldRotorMat
-    );
-    rotorPivot.add(rotorArc);
-    group.add(rotorPivot);
-
-    mechanisms.push({
-      update: (elapsed, _delta, active) => {
-        if (!active) return;
-        rotorPivot.rotation.y = Math.sin(elapsed * 0.65) * 0.45;
-      },
-    });
 
     const backRing = new THREE.Mesh(
       factory.trackDisposable(new THREE.TorusGeometry(1.12, 0.11, 14, 48)),
@@ -648,21 +680,21 @@ export function buildWatch(
       finalizePart(
         {
           id: 'watch-caseback',
-          layerIndex: 6,
-          name: '316L Case, Rotor & Exhibition Back',
+          layerIndex: 7,
+          name: '316L Monobloc Case & Exhibition Back',
           category: 'Structural Housing',
-          material: 'Brushed 316L Steel + 22K Gold Winding Rotor',
+          material: 'Brushed 316L Surgical Steel + Sapphire',
           engineeringFunction:
-            'Houses the calibre inside a 10 ATM steel monobloc with spring-bar lugs and a ceramic ball-bearing automatic winding mass.',
+            'Houses the calibre inside a 10 ATM steel monobloc with spring-bar lugs, Viton gasket channel, and an exhibition sapphire window.',
           specs: [
             { label: 'Case Diameter', value: '40.5 mm' },
-            { label: 'Winding Rotor', value: '22K Bidirectional Mass' },
             { label: 'Water Resistance', value: '100 m / 10 ATM' },
+            { label: 'Lug-to-Lug', value: '47.2 mm' },
           ],
           isShell: true,
         },
         group,
-        new THREE.Vector3(0, -1.45, 0),
+        new THREE.Vector3(0, -1.65, 0),
         factory
       )
     );
@@ -675,7 +707,7 @@ export function buildWatch(
   return {
     id: 'watch',
     name: 'Mechanical Wristwatch',
-    subtitle: 'Calibre 324 Automatic Movement',
+    subtitle: '7-Layer Calibre 324 Automatic Movement',
     root,
     parts,
     defaultCameraPosition: new THREE.Vector3(2.85, 4.15, 3.35),

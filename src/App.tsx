@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomControlDock } from './components/BottomControlDock';
+import { DeviceCatalog } from './components/DeviceCatalog';
 import { InspectorPanel } from './components/InspectorPanel';
 import { TopDeviceBar } from './components/TopDeviceBar';
 import { TeardownStage } from './three/TeardownStage';
@@ -9,6 +10,7 @@ export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<TeardownStage | null>(null);
 
+  const [activeView, setActiveView] = useState<'catalog' | 'studio'>('catalog');
   const [activeDevice, setActiveDevice] = useState<DeviceId>('smartphone');
   const [deviceParts, setDeviceParts] = useState<ComponentMeta[]>([]);
   const [partStatuses, setPartStatuses] = useState<PartStatusSnapshot[]>([]);
@@ -26,8 +28,9 @@ export default function App() {
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
-  // Initialize Three.js TeardownStage once
+  // Initialize Three.js TeardownStage whenever entering 'studio' view
   useEffect(() => {
+    if (activeView !== 'studio') return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -58,16 +61,21 @@ export default function App() {
     });
 
     stageRef.current = stage;
-    stage.loadDevice('smartphone');
+    stage.loadDevice(activeDevice);
+    stage.setXrayMode(xrayMode);
+    stage.setWatchMovementRunning(watchRunning);
 
     return () => {
       stage.dispose();
       stageRef.current = null;
     };
-  }, []);
+    // Only mount/unmount when activeView toggles between catalog and studio
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView]);
 
-  // Keyboard shortcut 'H' to collapse/expand bottom dock, 'Escape' to exit isolation
+  // Keyboard shortcuts inside studio
   useEffect(() => {
+    if (activeView !== 'studio') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'h' || e.key === 'H') {
@@ -79,9 +87,28 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isolatedPartId]);
+  }, [activeView, isolatedPartId]);
 
-  const handleSelectDevice = useCallback((id: DeviceId) => {
+  const handleOpenDeviceFromCatalog = useCallback((id: DeviceId) => {
+    setActiveDevice(id);
+    setExplodeValue(0);
+    setIsolatedPartId(null);
+    setSelectedPart(null);
+    setHoveredPart(null);
+    setXrayMode(false);
+    setActiveView('studio');
+  }, []);
+
+  const handleBackToCatalog = useCallback(() => {
+    setIsolatedPartId(null);
+    setSelectedPart(null);
+    setHoveredPart(null);
+    setExplodeValue(0);
+    setXrayMode(false);
+    setActiveView('catalog');
+  }, []);
+
+  const handleSelectDeviceInStudio = useCallback((id: DeviceId) => {
     setActiveDevice(id);
     setExplodeValue(0);
     setIsolatedPartId(null);
@@ -141,6 +168,17 @@ export default function App() {
     stageRef.current?.togglePartDismantle(selectedPart.id);
   }, [selectedPart]);
 
+  const handleSelectPartId = useCallback(
+    (partId: string) => {
+      stageRef.current?.selectPartById(partId);
+      if (isolatedPartId) {
+        setIsolatedPartId(partId);
+        stageRef.current?.setIsolatePart(partId);
+      }
+    },
+    [isolatedPartId]
+  );
+
   const handleStepPart = useCallback(
     (direction: -1 | 1) => {
       if (!selectedPart || deviceParts.length === 0) return;
@@ -148,13 +186,9 @@ export default function App() {
       if (idx === -1) return;
       const nextIdx = (idx + direction + deviceParts.length) % deviceParts.length;
       const nextPart = deviceParts[nextIdx];
-      stageRef.current?.selectPartById(nextPart.id);
-      if (isolatedPartId) {
-        setIsolatedPartId(nextPart.id);
-        stageRef.current?.setIsolatePart(nextPart.id);
-      }
+      handleSelectPartId(nextPart.id);
     },
-    [selectedPart, deviceParts, isolatedPartId]
+    [selectedPart, deviceParts, handleSelectPartId]
   );
 
   const handleToggleInspector = useCallback(() => {
@@ -173,6 +207,10 @@ export default function App() {
     stageRef.current?.selectPartById(null);
   }, []);
 
+  if (activeView === 'catalog') {
+    return <DeviceCatalog onSelectDevice={handleOpenDeviceFromCatalog} />;
+  }
+
   const currentSelectedExploded =
     selectedPart
       ? partStatuses.find((s) => s.id === selectedPart.id)?.isExploded ?? selectedExploded
@@ -186,7 +224,8 @@ export default function App() {
       {/* Top Navigation & Device Selector */}
       <TopDeviceBar
         activeDevice={activeDevice}
-        onSelectDevice={handleSelectDevice}
+        onSelectDevice={handleSelectDeviceInStudio}
+        onBackToCatalog={handleBackToCatalog}
         partCount={deviceParts.length}
         hasSelection={selectedPart !== null}
         onToggleInspector={handleToggleInspector}
@@ -221,9 +260,10 @@ export default function App() {
       {selectedPart && (
         <InspectorPanel
           part={selectedPart}
-          totalParts={deviceParts.length}
+          allParts={deviceParts}
           isExploded={currentSelectedExploded}
           isIsolated={isolatedPartId === selectedPart.id}
+          onSelectPartId={handleSelectPartId}
           onToggleDismantle={handleToggleDismantle}
           onToggleIsolate={handleToggleIsolate}
           onStepPart={handleStepPart}

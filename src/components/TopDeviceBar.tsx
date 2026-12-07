@@ -1,4 +1,14 @@
-import { Camera, Cpu, Gamepad2, Keyboard, Layers, Plane, Smartphone, Watch } from 'lucide-react';
+import {
+  ArrowLeft,
+  Camera,
+  Cpu,
+  Gamepad2,
+  Keyboard,
+  Layers,
+  Plane,
+  Smartphone,
+  Watch,
+} from 'lucide-react';
 import type { DeviceId } from '../types/teardown';
 
 interface DeviceOption {
@@ -20,6 +30,7 @@ const DEVICE_OPTIONS: DeviceOption[] = [
 interface TopDeviceBarProps {
   activeDevice: DeviceId;
   onSelectDevice: (id: DeviceId) => void;
+  onBackToCatalog: () => void;
   partCount: number;
   hasSelection: boolean;
   onToggleInspector: () => void;
@@ -28,14 +39,25 @@ interface TopDeviceBarProps {
 export function TopDeviceBar({
   activeDevice,
   onSelectDevice,
+  onBackToCatalog,
   partCount,
   hasSelection,
   onToggleInspector,
 }: TopDeviceBarProps) {
   return (
-    <header className="fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 py-3 bg-[#10141d]/95 border-b border-white/10">
-      <div className="font-display text-base sm:text-lg font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
-        Teardown Lab
+    <header className="fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-3 sm:gap-6 px-4 sm:px-6 py-3 bg-[#10141d]/95 border-b border-white/10">
+      <div className="flex items-center gap-3 shrink-0">
+        <button
+          type="button"
+          onClick={onBackToCatalog}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-[#171c28] hover:bg-[#1f2636] border border-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Devices</span>
+        </button>
+        <div className="hidden lg:block font-display text-base font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
+          Teardown Lab
+        </div>
       </div>
 
       <nav
@@ -50,7 +72,7 @@ export function TopDeviceBar({
               key={opt.id}
               type="button"
               onClick={() => onSelectDevice(opt.id)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                 isActive
                   ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
                   : 'text-slate-400 hover:text-slate-100 border border-transparent'

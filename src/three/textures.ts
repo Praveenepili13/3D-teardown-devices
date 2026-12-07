@@ -38,63 +38,93 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
 export function createOledScreenTexture(anisotropy: number): THREE.CanvasTexture {
   const [canvas, ctx] = createCanvas(512, 1024);
   const bg = ctx.createLinearGradient(0, 0, 512, 1024);
-  bg.addColorStop(0, '#070b14');
-  bg.addColorStop(0.5, '#0f172a');
-  bg.addColorStop(1, '#09111e');
+  bg.addColorStop(0, '#050811');
+  bg.addColorStop(0.45, '#0c172a');
+  bg.addColorStop(1, '#070d18');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 1024);
 
-  // Subtle calibration grid lines on OLED panel
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.11)';
+  // Fine AMOLED subpixel diamond matrix hint
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
   ctx.lineWidth = 1;
-  for (let x = 32; x < 512; x += 32) {
+  for (let x = 24; x < 512; x += 24) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, 1024);
     ctx.stroke();
   }
-  for (let y = 32; y < 1024; y += 32) {
+  for (let y = 24; y < 1024; y += 24) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(512, y);
     ctx.stroke();
   }
 
-  // Concentric alignment reticle in center
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-  ctx.lineWidth = 2;
+  // Dynamic Island pill & status bar icons
+  ctx.fillStyle = '#010205';
   ctx.beginPath();
-  ctx.arc(256, 512, 110, 0, Math.PI * 2);
+  ctx.roundRect(176, 30, 160, 38, 19);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(248, 250, 252, 0.18)';
+  // Crisp lock-screen clock / calibration telemetry readout
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 84px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('10:42', 256, 200);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+  ctx.font = '500 20px sans-serif';
+  ctx.fillText('LTPO 1–120 Hz · HDR10+', 256, 236);
+
+  // Central optical alignment & gamut rings
+  const ringGrad = ctx.createLinearGradient(120, 340, 392, 620);
+  ringGrad.addColorStop(0, '#38bdf8');
+  ringGrad.addColorStop(0.5, '#818cf8');
+  ringGrad.addColorStop(1, '#34d399');
+  ctx.strokeStyle = ringGrad;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(256, 495, 130, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.2)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(256, 512, 165, 0, Math.PI * 2);
+  ctx.arc(256, 495, 175, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Dynamic Island / camera punch cutout graphic
-  ctx.fillStyle = '#020408';
-  ctx.beginPath();
-  ctx.roundRect(190, 34, 132, 34, 17);
-  ctx.fill();
+  // Crosshair ticks
+  for (let a = 0; a < 12; a++) {
+    const ang = (a / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(256 + Math.cos(ang) * 145, 495 + Math.sin(ang) * 145);
+    ctx.lineTo(256 + Math.cos(ang) * 165, 495 + Math.sin(ang) * 165);
+    ctx.stroke();
+  }
 
-  // Subtle spectrum calibration bar
-  const barGrad = ctx.createLinearGradient(96, 0, 416, 0);
+  // Under-display ultrasonic fingerprint target
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+  ctx.lineWidth = 2;
+  for (let r = 12; r <= 36; r += 8) {
+    ctx.beginPath();
+    ctx.arc(256, 815, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Spectrum calibration bar
+  const barGrad = ctx.createLinearGradient(86, 0, 426, 0);
   barGrad.addColorStop(0, '#38bdf8');
   barGrad.addColorStop(0.35, '#818cf8');
   barGrad.addColorStop(0.7, '#34d399');
   barGrad.addColorStop(1, '#fbbf24');
   ctx.fillStyle = barGrad;
-  ctx.fillRect(96, 860, 320, 6);
+  ctx.fillRect(86, 910, 340, 8);
 
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.68)';
-  ctx.font = '600 18px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('LTPO AMOLED 120Hz', 256, 840);
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
-  ctx.font = '500 14px monospace';
-  ctx.fillText('2796 × 1290 · 460 PPI', 256, 892);
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+  ctx.font = '600 17px monospace';
+  ctx.fillText('2796 × 1290 · 460 PPI · DCI-P3', 256, 948);
 
   return makeTexture(canvas, anisotropy, true);
 }

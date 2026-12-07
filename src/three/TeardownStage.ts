@@ -450,10 +450,12 @@ export class TeardownStage {
       this.selectedPartId = partId;
       const part = this.findPart(partId);
       if (part) {
-        // Focus camera gently toward the isolated part's current world center
         part.group.getWorldPosition(_vec3A);
         this.camTargetLook.copy(_vec3A);
         _vec3B.copy(this.camera.position).sub(this.controls.target);
+        const dist = _vec3B.length();
+        const nextDist = Math.max(this.controls.minDistance + 0.35, dist * 0.72);
+        _vec3B.normalize().multiplyScalar(nextDist);
         this.camTargetPos.copy(_vec3A).add(_vec3B);
         this.camAnimating = true;
       }
