@@ -5,7 +5,9 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import type {
   BuiltDevice,
   BuiltPart,
+  CameraPresetId,
   ComponentMeta,
+  DeviceClassification,
   DeviceId,
   PartStatusSnapshot,
 } from '../types/teardown';
@@ -14,6 +16,7 @@ import { buildController } from './devices/buildController';
 import { buildDrone } from './devices/buildDrone';
 import { buildGpu } from './devices/buildGpu';
 import { buildKeyboard } from './devices/buildKeyboard';
+import { buildLaptop } from './devices/buildLaptop';
 import { buildSmartphone } from './devices/buildSmartphone';
 import { buildWatch } from './devices/buildWatch';
 import { createContactShadowTexture } from './textures';
@@ -21,13 +24,19 @@ import { createContactShadowTexture } from './textures';
 export interface StageCallbacks {
   onSelectPart: (meta: ComponentMeta | null, isExploded: boolean) => void;
   onHoverPart: (meta: ComponentMeta | null, isExploded: boolean) => void;
-  onDeviceLoaded: (parts: ComponentMeta[], statuses: PartStatusSnapshot[]) => void;
+  onDeviceLoaded: (
+    parts: ComponentMeta[],
+    statuses: PartStatusSnapshot[],
+    classification?: DeviceClassification
+  ) => void;
   onPartsChanged: (statuses: PartStatusSnapshot[]) => void;
   onContextLost: (lost: boolean) => void;
 }
 
 const _vec3A = new THREE.Vector3();
 const _vec3B = new THREE.Vector3();
+const _box3 = new THREE.Box3();
+const _sphere = new THREE.Sphere();
 const _colorA = new THREE.Color();
 
 export class TeardownStage {
@@ -43,6 +52,13 @@ export class TeardownStage {
   private envRT: THREE.WebGLRenderTarget;
   private shadowTex: THREE.CanvasTexture;
 
+  private floorMesh!: THREE.Mesh;
+  private floorMat!: THREE.MeshStandardMaterial;
+  private gridHelper!: THREE.GridHelper;
+  private gridMats: THREE.Material[] = [];
+  private contactShadow!: THREE.Mesh;
+  private contactMat!: THREE.MeshBasicMaterial;
+
   private currentDevice: BuiltDevice | null = null;
   private globalExplode = 0;
   private xrayMode = false;
@@ -54,6 +70,8 @@ export class TeardownStage {
   private raycaster = new THREE.Raycaster();
   private pointerNdc = new THREE.Vector2();
   private pointerDownPos = { x: 0, y: 0 };
+  private lastTapTime = 0;
+  private lastTapPos = { x: 0, y: 0 };
   private lastHoverCheck = 0;
 
   private camAnimating = false;
@@ -90,7 +108,7 @@ export class TeardownStage {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.14;
     this.renderer.setPixelRatio(
       this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
     );
@@ -106,15 +124,16 @@ export class TeardownStage {
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
 
     // Scene & Fog
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b0e14);
-    this.scene.fog = new THREE.FogExp2(0x0b0e14, 0.028);
+    this.scene.fog = new THREE.FogExp2(0x0b0e14, 0.022);
 
     // Camera
-    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.08, 120);
     this.camera.position.set(3.3, 2.75, 4.7);
 
     // Studio Environment Reflections
@@ -125,20 +144,33 @@ export class TeardownStage {
     roomEnv.dispose();
     pmrem.dispose();
 
-    // Workshop Lighting Rig
+    // Workshop Lighting Rig (including underside fill light for 360° bottom inspection)
     this.setupLighting();
 
-    // Studio Floor, Calibration Grid & Contact Shadow
+    // Studio Floor, Calibration Grid & Contact Shadow (dynamically fades when camera orbits below)
     this.shadowTex = createContactShadowTexture();
     this.setupWorkshopFloor();
 
-    // OrbitControls
+    // Full 360° OrbitControls (desktop + touch enabled, underside unlocked)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = !this.isSoftwareGl;
-    this.controls.dampingFactor = 0.065;
-    this.controls.minDistance = 2.0;
-    this.controls.maxDistance = 12.0;
-    this.controls.maxPolarAngle = Math.PI * 0.49;
+    this.controls.dampingFactor = 0.068;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = true;
+    this.controls.enableZoom = true;
+    this.controls.zoomSpeed = 1.05;
+    this.controls.rotateSpeed = 0.9;
+    this.controls.panSpeed = 0.85;
+    this.controls.minDistance = 0.85;
+    this.controls.maxDistance = 14.0;
+    this.controls.minAzimuthAngle = -Infinity;
+    this.controls.maxAzimuthAngle = Infinity;
+    this.controls.minPolarAngle = 0.02;
+    this.controls.maxPolarAngle = Math.PI - 0.02;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
     this.controls.target.set(0, 2.0, 0);
 
     this.controls.addEventListener('start', () => {
@@ -148,7 +180,6 @@ export class TeardownStage {
       this.requestRender();
     });
 
-    // Event bindings
     this.bindEvents();
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -156,8 +187,8 @@ export class TeardownStage {
   }
 
   private setupLighting(): void {
-    // Cool sky / dark slate workshop ground fill
-    const hemi = new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.72);
+    // Cool sky / slate ground ambient fill
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
     this.scene.add(hemi);
 
     // Warm primary key light
@@ -181,15 +212,24 @@ export class TeardownStage {
     rimLight.position.set(-5.0, 4.2, -5.0);
     this.scene.add(rimLight);
 
+    // Underside studio bounce light so bottom screws, ports, feet & vents read clearly
+    const underBounce = new THREE.DirectionalLight(0x93c5fd, 0.82);
+    underBounce.position.set(0.8, -6.5, 2.4);
+    this.scene.add(underBounce);
+
+    const rearUnderFill = new THREE.DirectionalLight(0xfde68a, 0.42);
+    rearUnderFill.position.set(-2.5, -5.0, -3.5);
+    this.scene.add(rearUnderFill);
+
     // Studio softbox panels (skip on software WebGL for performance)
     if (!this.isSoftwareGl) {
       RectAreaLightUniformsLib.init();
-      const leftSoftbox = new THREE.RectAreaLight(0xe0f2fe, 2.8, 3.5, 2.2);
+      const leftSoftbox = new THREE.RectAreaLight(0xe0f2fe, 2.6, 3.5, 2.2);
       leftSoftbox.position.set(-4.2, 3.4, 2.4);
       leftSoftbox.lookAt(0, 2.0, 0);
       this.scene.add(leftSoftbox);
 
-      const rightSoftbox = new THREE.RectAreaLight(0xfff7ed, 2.2, 3.2, 2.0);
+      const rightSoftbox = new THREE.RectAreaLight(0xfff7ed, 2.1, 3.2, 2.0);
       rightSoftbox.position.set(4.2, 3.0, -2.2);
       rightSoftbox.lookAt(0, 2.0, 0);
       this.scene.add(rightSoftbox);
@@ -199,43 +239,43 @@ export class TeardownStage {
   private setupWorkshopFloor(): void {
     const floorGeo = new THREE.PlaneGeometry(60, 60);
     floorGeo.rotateX(-Math.PI / 2);
-    const floorMat = new THREE.MeshStandardMaterial({
+    this.floorMat = new THREE.MeshStandardMaterial({
       color: 0x0b0e14,
       roughness: 0.88,
       metalness: 0.12,
+      transparent: true,
+      opacity: 1,
     });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.position.y = -0.025;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    this.floorMesh = new THREE.Mesh(floorGeo, this.floorMat);
+    this.floorMesh.position.y = -0.025;
+    this.floorMesh.receiveShadow = true;
+    this.scene.add(this.floorMesh);
 
-    // Dual-scale calibration workshop grid
-    const gridMajor = new THREE.GridHelper(32, 32, 0x263246, 0x171f2e);
-    gridMajor.position.y = 0.0;
-    const gridMats = Array.isArray(gridMajor.material)
-      ? gridMajor.material
-      : [gridMajor.material];
-    for (const m of gridMats) {
+    this.gridHelper = new THREE.GridHelper(32, 32, 0x263246, 0x171f2e);
+    this.gridHelper.position.y = 0.0;
+    this.gridMats = Array.isArray(this.gridHelper.material)
+      ? this.gridHelper.material
+      : [this.gridHelper.material];
+    for (const m of this.gridMats) {
       m.transparent = true;
       m.opacity = 0.6;
       m.polygonOffset = true;
       m.polygonOffsetFactor = -1;
       m.polygonOffsetUnits = -1;
     }
-    this.scene.add(gridMajor);
+    this.scene.add(this.gridHelper);
 
-    // Soft radial contact shadow beneath device
     const contactGeo = new THREE.PlaneGeometry(5.5, 5.5);
     contactGeo.rotateX(-Math.PI / 2);
-    const contactMat = new THREE.MeshBasicMaterial({
+    this.contactMat = new THREE.MeshBasicMaterial({
       map: this.shadowTex,
       transparent: true,
       opacity: 0.65,
       depthWrite: false,
     });
-    const contactShadow = new THREE.Mesh(contactGeo, contactMat);
-    contactShadow.position.y = 0.015;
-    this.scene.add(contactShadow);
+    this.contactShadow = new THREE.Mesh(contactGeo, this.contactMat);
+    this.contactShadow.position.y = 0.015;
+    this.scene.add(this.contactShadow);
   }
 
   private onPointerDown = (e: PointerEvent) => {
@@ -265,10 +305,20 @@ export class TeardownStage {
   private onPointerUp = (e: PointerEvent) => {
     const dx = e.clientX - this.pointerDownPos.x;
     const dy = e.clientY - this.pointerDownPos.y;
-    if (Math.hypot(dx, dy) > 6) return; // User was orbiting/panning
+    if (Math.hypot(dx, dy) > 6) return;
 
     this.updatePointerNdc(e);
     const hit = this.pickPart();
+
+    // Detect double-tap on touchscreens (pointerType !== 'mouse')
+    const now = performance.now();
+    const isDoubleTap =
+      e.pointerType !== 'mouse' &&
+      now - this.lastTapTime < 340 &&
+      Math.hypot(e.clientX - this.lastTapPos.x, e.clientY - this.lastTapPos.y) < 28;
+    this.lastTapTime = now;
+    this.lastTapPos = { x: e.clientX, y: e.clientY };
+
     if (!hit) {
       if (this.selectedPartId && !this.isolatedPartId) {
         this.selectedPartId = null;
@@ -278,7 +328,14 @@ export class TeardownStage {
       return;
     }
 
-    // Tap-to-Dismantle & Reassemble + Select in Inspector
+    if (isDoubleTap) {
+      this.selectedPartId = hit.meta.id;
+      this.callbacks.onSelectPart(hit.meta, this.isPartExploded(hit));
+      this.focusPartObject(hit);
+      return;
+    }
+
+    // Single tap / click: toggle dismantle & select in inspector
     const currentlyExploded = this.isPartExploded(hit);
     hit.overrideExplode = currentlyExploded ? 0 : 1;
     this.selectedPartId = hit.meta.id;
@@ -286,6 +343,19 @@ export class TeardownStage {
     this.callbacks.onSelectPart(hit.meta, !currentlyExploded);
     this.emitPartStatuses();
     this.requestRender();
+  };
+
+  private onDoubleClick = (e: MouseEvent) => {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    const hit = this.pickPart();
+    if (!hit) return;
+
+    this.selectedPartId = hit.meta.id;
+    this.callbacks.onSelectPart(hit.meta, this.isPartExploded(hit));
+    this.focusPartObject(hit);
   };
 
   private onContextLost = (e: Event) => {
@@ -303,6 +373,7 @@ export class TeardownStage {
     el.addEventListener('pointerdown', this.onPointerDown);
     el.addEventListener('pointermove', this.onPointerMove);
     el.addEventListener('pointerup', this.onPointerUp);
+    el.addEventListener('dblclick', this.onDoubleClick);
     el.addEventListener('webglcontextlost', this.onContextLost);
     el.addEventListener('webglcontextrestored', this.onContextRestored);
   }
@@ -330,7 +401,6 @@ export class TeardownStage {
     const hits = this.raycaster.intersectObjects(candidateMeshes, false);
     if (hits.length === 0) return null;
 
-    // When X-Ray mode is active and not isolated, allow clicking through semi-transparent outer shells to internal parts behind them
     if (this.xrayMode && !this.isolatedPartId) {
       const internalHit = hits.find((h) => {
         const part = this.findPart(h.object.userData.partId);
@@ -376,6 +446,9 @@ export class TeardownStage {
       case 'smartphone':
         built = buildSmartphone(this.isSoftwareGl, this.maxAnisotropy);
         break;
+      case 'laptop':
+        built = buildLaptop(this.isSoftwareGl, this.maxAnisotropy);
+        break;
       case 'watch':
         built = buildWatch(this.isSoftwareGl, this.maxAnisotropy);
         break;
@@ -407,7 +480,6 @@ export class TeardownStage {
       this.renderer.compile(this.scene, this.camera);
     }
 
-    // Smooth camera reset to hero angle for this device
     this.camera.position.copy(built.defaultCameraPosition);
     this.controls.target.copy(built.defaultCameraTarget);
     this.controls.update();
@@ -417,7 +489,8 @@ export class TeardownStage {
     this.callbacks.onHoverPart(null, false);
     this.callbacks.onDeviceLoaded(
       built.parts.map((p) => p.meta),
-      built.parts.map((p) => ({ id: p.meta.id, isExploded: false }))
+      built.parts.map((p) => ({ id: p.meta.id, isExploded: false })),
+      built.classification
     );
 
     this.clock.getDelta();
@@ -439,9 +512,67 @@ export class TeardownStage {
     this.requestRender();
   }
 
+  /** Dismantles exactly the first `stepCount` parts in sequential layer order */
+  public setExplodeSequenceCount(stepCount: number): void {
+    if (!this.currentDevice) return;
+    const clamped = Math.max(0, Math.min(stepCount, this.currentDevice.parts.length));
+    this.globalExplode = 0;
+
+    for (let i = 0; i < this.currentDevice.parts.length; i++) {
+      const part = this.currentDevice.parts[i];
+      part.overrideExplode = i < clamped ? 1 : 0;
+    }
+
+    if (clamped > 0) {
+      const activePart = this.currentDevice.parts[clamped - 1];
+      this.selectedPartId = activePart.meta.id;
+      this.callbacks.onSelectPart(activePart.meta, true);
+    } else if (this.selectedPartId) {
+      const sel = this.findPart(this.selectedPartId);
+      if (sel) this.callbacks.onSelectPart(sel.meta, false);
+    }
+
+    this.emitPartStatuses();
+    this.requestRender();
+  }
+
   public setXrayMode(enabled: boolean): void {
     this.xrayMode = enabled;
     this.requestRender();
+  }
+
+  private focusPartObject(part: BuiltPart): void {
+    part.group.updateWorldMatrix(true, true);
+    _box3.setFromObject(part.group);
+    if (_box3.isEmpty()) {
+      part.group.getWorldPosition(_vec3A);
+      _sphere.radius = 0.7;
+    } else {
+      _box3.getBoundingSphere(_sphere);
+      _vec3A.copy(_sphere.center);
+    }
+
+    this.camTargetLook.copy(_vec3A);
+    _vec3B.copy(this.camera.position).sub(this.controls.target);
+    if (_vec3B.lengthSq() < 0.001) {
+      _vec3B.set(1, 0.8, 1.4);
+    }
+    const desiredDist = Math.max(
+      this.controls.minDistance + 0.15,
+      Math.min(this.controls.maxDistance * 0.65, _sphere.radius * 2.55)
+    );
+    _vec3B.normalize().multiplyScalar(desiredDist);
+    this.camTargetPos.copy(_vec3A).add(_vec3B);
+    this.camAnimating = true;
+    this.requestRender();
+  }
+
+  public focusPartById(partId: string): void {
+    const part = this.findPart(partId);
+    if (!part) return;
+    this.selectedPartId = partId;
+    this.callbacks.onSelectPart(part.meta, this.isPartExploded(part));
+    this.focusPartObject(part);
   }
 
   public setIsolatePart(partId: string | null): void {
@@ -450,14 +581,7 @@ export class TeardownStage {
       this.selectedPartId = partId;
       const part = this.findPart(partId);
       if (part) {
-        part.group.getWorldPosition(_vec3A);
-        this.camTargetLook.copy(_vec3A);
-        _vec3B.copy(this.camera.position).sub(this.controls.target);
-        const dist = _vec3B.length();
-        const nextDist = Math.max(this.controls.minDistance + 0.35, dist * 0.72);
-        _vec3B.normalize().multiplyScalar(nextDist);
-        this.camTargetPos.copy(_vec3A).add(_vec3B);
-        this.camAnimating = true;
+        this.focusPartObject(part);
       }
     }
     this.requestRender();
@@ -473,6 +597,7 @@ export class TeardownStage {
       if (part) {
         if (this.isolatedPartId) {
           this.isolatedPartId = partId;
+          this.focusPartObject(part);
         }
         this.callbacks.onSelectPart(part.meta, this.isPartExploded(part));
       }
@@ -493,6 +618,45 @@ export class TeardownStage {
   public setWatchMovementRunning(running: boolean): void {
     this.watchRunning = running;
     this.clock.getDelta();
+    this.requestRender();
+  }
+
+  public setCameraPreset(preset: CameraPresetId): void {
+    if (!this.currentDevice) return;
+    if (preset === 'reset') {
+      this.resetCameraView();
+      return;
+    }
+
+    const look = this.currentDevice.defaultCameraTarget.clone();
+    const baseDist = this.currentDevice.defaultCameraPosition.distanceTo(look);
+    const dir = new THREE.Vector3();
+
+    switch (preset) {
+      case 'front':
+        dir.set(0, 0.08, 1);
+        break;
+      case 'back':
+        dir.set(0, 0.08, -1);
+        break;
+      case 'left':
+        dir.set(-1, 0.08, 0);
+        break;
+      case 'right':
+        dir.set(1, 0.08, 0);
+        break;
+      case 'top':
+        dir.set(0, 1, 0.06);
+        break;
+      case 'bottom':
+        dir.set(0, -1, 0.08);
+        break;
+    }
+
+    dir.normalize();
+    this.camTargetLook.copy(look);
+    this.camTargetPos.copy(look).addScaledVector(dir, baseDist);
+    this.camAnimating = true;
     this.requestRender();
   }
 
@@ -517,7 +681,6 @@ export class TeardownStage {
   private stepSimulation(dt: number): boolean {
     let needsMoreFrames = false;
 
-    // 1. Camera preset damping
     if (this.camAnimating) {
       this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.camTargetPos.x, 7.5, dt);
       this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, this.camTargetPos.y, 7.5, dt);
@@ -543,7 +706,21 @@ export class TeardownStage {
       needsMoreFrames = true;
     }
 
-    // 2. Device parts explode, X-ray, Isolate & Edge highlight damping
+    // Dynamically fade workshop floor & grid out as the camera dips below y=0.5 so full underside inspection is crystal clear
+    const camY = this.camera.position.y;
+    const floorAlpha = THREE.MathUtils.clamp((camY - 0.12) / 0.55, 0, 1);
+    const showFloor = floorAlpha > 0.02;
+    this.floorMesh.visible = showFloor;
+    this.gridHelper.visible = showFloor;
+    this.contactShadow.visible = showFloor;
+    if (showFloor) {
+      this.floorMat.opacity = floorAlpha;
+      this.contactMat.opacity = 0.65 * floorAlpha;
+      for (const gm of this.gridMats) {
+        gm.opacity = 0.6 * floorAlpha;
+      }
+    }
+
     if (this.currentDevice) {
       for (const part of this.currentDevice.parts) {
         const targetExplode =
@@ -560,7 +737,6 @@ export class TeardownStage {
           .copy(part.basePosition)
           .addScaledVector(part.explodeOffset, part.currentExplode);
 
-        // Compute target opacity factor based on Isolate & X-Ray modes
         let targetOpacity = 1.0;
         if (this.isolatedPartId) {
           targetOpacity = part.meta.id === this.isolatedPartId ? 1.0 : 0.0;
@@ -614,7 +790,6 @@ export class TeardownStage {
           }
         }
 
-        // Edge highlight lines
         let targetEdgeOpacity = 0;
         let edgeHex = 0x38bdf8;
         if (part.group.visible) {
@@ -643,7 +818,6 @@ export class TeardownStage {
         }
       }
 
-      // Watch mechanical escapement & gear train kinematics
       if (this.currentDevice.mechanisms && this.currentDevice.mechanisms.length > 0 && this.watchRunning) {
         this.elapsedMechanism += dt;
         for (const mech of this.currentDevice.mechanisms) {
@@ -715,6 +889,7 @@ export class TeardownStage {
     el.removeEventListener('pointerdown', this.onPointerDown);
     el.removeEventListener('pointermove', this.onPointerMove);
     el.removeEventListener('pointerup', this.onPointerUp);
+    el.removeEventListener('dblclick', this.onDoubleClick);
     el.removeEventListener('webglcontextlost', this.onContextLost);
     el.removeEventListener('webglcontextrestored', this.onContextRestored);
 
@@ -725,6 +900,7 @@ export class TeardownStage {
     this.shadowTex.dispose();
     this.controls.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     if (el.parentNode) {
       el.parentNode.removeChild(el);
     }

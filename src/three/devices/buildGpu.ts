@@ -81,12 +81,29 @@ export function buildGpu(
           name: 'Triple-Axial Cooling Shroud',
           category: 'Thermal Exterior',
           material: 'Die-Cast Aluminum + Glass-Filled LCP Blades',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Channels high-static-pressure airflow across the fin stack using three counter-rotating 9-blade axial fans with zero-RPM idle stop.',
+          workingPrinciple:
+            'Swept axial fan blades connected by an outer barrier ring suppress tip vortices, driving static pressure perpendicularly down between densely packed heatsink fins.',
+          connectedTo:
+            'Bolted onto fin-stack mounting tabs and powered via 4-pin PWM + tachometer headers plugged into the GPU edge PCB.',
+          engineeringImportance:
+            'Maintains positive flow across 450 W heat loads while reversing center fan spin direction to minimize boundary turbulence.',
+          failureModes: [
+            'Worn PWM sleeve/fluid-dynamic bearing causing fan rattle or zero-RPM seizure',
+            'Fractured barrier ring fan blade from accidental cable interference',
+          ],
+          technicalFacts: [
+            'Center fan spins opposite to outer two fans to smooth wake shear between adjacent impellers',
+            'Zero-RPM hysteresis keeps fans completely off below ~50 °C core temperature',
+          ],
+          teardownStepNote:
+            'Unfasten the perimeter shroud screws, disconnect the PWM fan & RGB headers, and lift the triple-fan cowling clear.',
           specs: [
-            { label: 'Fan Config', value: '3× 92 mm 9-Blade Axial' },
-            { label: 'Bearings', value: 'Dual Ball Bearing' },
-            { label: 'Airflow', value: '94 CFM Static-Optimized' },
+            { label: 'Fan Config', value: '3× ~92 mm 9-Blade Axial', basis: 'Approximate Dimension' },
+            { label: 'Bearings', value: 'Dual Ball / FDB Class', basis: 'Verified Standard' },
+            { label: 'Airflow', value: 'Static-Optimized Shroud', basis: 'Illustrative Representation' },
           ],
           isShell: true,
         },
@@ -153,12 +170,29 @@ export function buildGpu(
           name: 'Vapor Chamber & 42-Fin Heatsink',
           category: 'Thermal Dissipation',
           material: 'Nickel-Copper Vapor Chamber + 42× Al Fins',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Wicks up to 450 W of thermal load from the silicon die across 6 sintered copper heatpipes into a 42-fin flow-through aluminum array.',
+          workingPrinciple:
+            'Phase-change liquid inside the copper vapor chamber and 6 sintered heatpipes rapidly transports heat laterally into 42 high-surface-area aluminum convection fins.',
+          connectedTo:
+            'Clamped with controlled screw pressure against the GPU silicon die via thermal paste and coupled to surrounding GDDR6X chips via compliant thermal pads.',
+          engineeringImportance:
+            'Without two-phase heatpipes spreading flux away from the 608 mm² die, junction temperatures would trigger immediate thermal shutdown within seconds.',
+          failureModes: [
+            'Thermal paste pump-out creating hot spots (>105 °C hotspot delta) after thermal cycling',
+            'Compacted dust matte choking narrow 1.8 mm fin pitch airflow channels',
+          ],
+          technicalFacts: [
+            'Nickel plating on copper coldplates prevents oxidation and permits safe liquid-metal compatibility',
+            'Extended PCB overhang allows rear airflow to blow straight through the card to case exhaust',
+          ],
+          teardownStepNote:
+            'Release the rear X-clamp slowly in an X pattern and peel the vapor chamber coldplate off the dried thermal interface paste.',
           specs: [
-            { label: 'Thermal Capacity', value: '450 W TDP' },
-            { label: 'Heatpipes', value: '6× 6 mm Sintered Copper' },
-            { label: 'Fin Array', value: '42× Stamped Aluminum' },
+            { label: 'Thermal Capacity', value: '~450 W Class Cooler', basis: 'Approximate Dimension' },
+            { label: 'Heatpipes', value: '6× 6 mm Sintered Copper', basis: 'Verified Standard' },
+            { label: 'Fin Array', value: '42× Stamped Aluminum', basis: 'Illustrative Representation' },
           ],
           isShell: false,
         },
@@ -276,12 +310,30 @@ export function buildGpu(
           name: '12-Layer PCB, VRM & GDDR6X Array',
           category: 'Power & Memory Plane',
           material: '2oz Copper 12-Layer PCB + Gold PCIe',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Routes 24 GB of GDDR6X memory over a 384-bit bus and regulates 16-phase DrMOS VRM power with 48 MLCC decoupling stages.',
+          workingPrinciple:
+            'Multiphase buck regulators step 12 V PCIe/12VHPWR rail input down to ~0.95 V at 350+ Amps using interleaved switching phases, ferrite chokes, and low-ESR polymer capacitors.',
+          connectedTo:
+            'Plugs into a motherboard PCIe 4.0 x16 slot via gold edge fingers, takes auxiliary 12 V via 12VHPWR, and drives rear DisplayPort/HDMI outputs.',
+          engineeringImportance:
+            'Phase interleaving cancels output voltage ripple so GPU shaders boost cleanly past 2.6 GHz without instability.',
+          failureModes: [
+            'Melted 12VHPWR power housing from partially unseated PSU connector pins',
+            'Shorted DrMOS smart power stage pulling 12 V rail straight to ground',
+            'Cracked PCIe retention tab PCB traces from unsupported heavy GPU sag',
+          ],
+          technicalFacts: [
+            'PAM4 signaling on GDDR6X transfers 2 bits per clock cycle (>21 Gbps/pin)',
+            '2 oz internal copper ground planes lower ohmic VRM conduction losses and spread trace heat',
+          ],
+          teardownStepNote:
+            'Inspect the horseshoe GDDR6X VRAM ring, 16-phase VRM choke/capacitor bank, PCIe x16 edge fingers, and I/O bracket.',
           specs: [
-            { label: 'Memory Array', value: '12× GDDR6X (384-Bit)' },
-            { label: 'Power Delivery', value: '16+4 Phase VRM' },
-            { label: 'Interface', value: 'PCIe 4.0 x16 + 12VHPWR' },
+            { label: 'Memory Array', value: '12× GDDR6X (384-Bit Bus)', basis: 'Verified Standard' },
+            { label: 'Power Delivery', value: '16+4 Phase DrMOS VRM', basis: 'Illustrative Representation' },
+            { label: 'Interface', value: 'PCIe 4.0 x16 + 12VHPWR', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -348,12 +400,29 @@ export function buildGpu(
           name: '4nm Silicon GPU Die & Interposer',
           category: 'Compute Core',
           material: 'Monocrystalline Silicon + Organic FCBGA',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
-            'Contains 76.3 billion transistors across 128 streaming multiprocessors flanked by 24 on-package high-speed decoupling capacitors.',
+            'Contains tens of billions of transistors across parallel shader cores, RT ray-tracing units, and tensor accelerators flanked by 24 on-package decoupling capacitors.',
+          workingPrinciple:
+            'Massively parallel SIMT streaming multiprocessors execute floating-point shading, BVH ray traversal, and matrix math simultaneously while fed by wide-bus GDDR6X.',
+          connectedTo:
+            'Flip-chip micro-bumped onto an organic FCBGA substrate, protected radially by a precision stainless shim, and mated above to the copper coldplate.',
+          engineeringImportance:
+            'Dedicated steel perimeter shim prevents uneven cooler mounting torque from cracking the fragile bare monocrystalline silicon die.',
+          failureModes: [
+            'Corner die silicon chip fracture if cooler tension screws are tightened unevenly',
+            'VRAM/IMC solder bump crack caused by severe PCB flex near PCIe finger',
+          ],
+          technicalFacts: [
+            'Flip-chip bonding routes thousands of power/ground C4 solder bumps directly beneath hot shader clusters',
+            'On-package MLCC capacitors deliver sub-nanosecond current spikes faster than board VRMs can respond',
+          ],
+          teardownStepNote:
+            'Inspect the bare mirror-polished silicon GPU die, stainless protection shim, and 24 on-substrate decoupling capacitors.',
           specs: [
-            { label: 'Die Area', value: '608 mm² (4nm FinFET)' },
-            { label: 'Transistors', value: '76.3 Billion' },
-            { label: 'Package', value: 'FCBGA + Stainless Shim' },
+            { label: 'Die Area', value: '~608 mm² (4nm Class)', basis: 'Approximate Dimension' },
+            { label: 'Transistors', value: '~76B Class Density', basis: 'Illustrative Representation' },
+            { label: 'Package', value: 'FCBGA + Stainless Shim', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -410,12 +479,29 @@ export function buildGpu(
           name: 'Flow-Through Backplate & X-Clamp',
           category: 'Structural Reinforcement',
           material: 'Brushed Anodized Aluminum + Spring Steel',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Prevents PCB sag under heatsink mass, spreads vapor-chamber clamping force evenly via the X-clamp, and vents rear exhaust airflow.',
+          workingPrinciple:
+            'The rigid aluminum backplate ties structurally into the steel PCIe bracket while the leaf-spring X-clamp applies calibrated symmetrical pressure across the back of the GPU socket.',
+          connectedTo:
+            'Fastened onto the rear of the PCB with 10 M2.5 countersunk screws and thermally bridged to rear VRM traces via silicone pads.',
+          engineeringImportance:
+            'Eliminates torsion droop across heavy 2 kg coolers that would otherwise fatigue BGA joints under the GPU die and memory chips.',
+          failureModes: [
+            'Stripped standoffs or missing spring-washer tension reducing die mounting pressure',
+            'Blocked rear flow-through vent by tight vertical chassis risers',
+          ],
+          technicalFacts: [
+            'Spring-steel X-clamps expand/contract elastically as the PCB heats from 25 °C to 85 °C',
+            'Anodized aluminum acts as a passive rear heat spreader via conductive rear thermal pads',
+          ],
+          teardownStepNote:
+            'Switch to Bottom View to inspect the rear backplate, spring X-clamp, and 10 countersunk M2.5 perimeter screws.',
           specs: [
-            { label: 'Plate Alloy', value: '2.0 mm 5052 Aluminum' },
-            { label: 'Retention', value: '4-Point Spring X-Clamp' },
-            { label: 'Fasteners', value: '10× M2.5 Countersunk' },
+            { label: 'Plate Alloy', value: '~2.0 mm 5052 Aluminum', basis: 'Approximate Dimension' },
+            { label: 'Retention', value: '4-Point Spring X-Clamp', basis: 'Verified Standard' },
+            { label: 'Fasteners', value: '10× M2.5 Countersunk', basis: 'Illustrative Representation' },
           ],
           isShell: true,
         },
@@ -434,6 +520,13 @@ export function buildGpu(
     id: 'gpu',
     name: 'Desktop Graphics Card',
     subtitle: 'Triple-Axial 450W Compute Architecture',
+    classification: {
+      modelClass: 'Enthusiast Triple-Slot Discrete GPU Card',
+      representationNotice: 'Illustrative reference-style GDDR6X/VRM/vapor-chamber hardware cutaway',
+      approximateDimensions: 'PCB & Cooler ~310 × 135 × 62 mm',
+      verifiedStandards: 'PCIe 4.0 x16 · 12VHPWR ATX 3.0 · GDDR6X 384-Bit Bus · Sintered Heatpipes',
+      illustrativeNote: 'Fin count, SMD distribution, and die reticle layout represent typical flagship topology',
+    },
     root,
     parts,
     defaultCameraPosition: new THREE.Vector3(3.75, 3.6, 4.45),

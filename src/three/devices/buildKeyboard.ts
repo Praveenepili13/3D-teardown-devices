@@ -105,12 +105,29 @@ export function buildKeyboard(
           name: '67-Key Double-Shot PBT Keycaps & Knob',
           category: 'Tactile Interface',
           material: '1.5mm Double-Shot PBT + CNC Brass Knob',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Provides sculpted Cherry-profile finger dishes resistant to shine alongside a weighted knurled EC11 rotary media encoder.',
+          workingPrinciple:
+            'Two-stage injection molding fuses an inner legend core permanently inside an outer textured PBT shell, while the D-shaft brass knob turns an incremental quadrature encoder.',
+          connectedTo:
+            'Press-fits over cross-shaped MX(+) POM stems across all 67 switches; stabilizer-equipped keys ride balanced dual wire bars.',
+          engineeringImportance:
+            'Dense 1.5 mm PBT walls absorb hollow keystroke resonance to produce a deep acoustic signature ("thock") and resist finger oil polishing.',
+          failureModes: [
+            'Spacebar wire rattle from uneven stabilizer housing lubrication',
+            'Stretched MX cruciform stem sockets causing loose keycap pop-off',
+          ],
+          technicalFacts: [
+            'Polybutylene Terephthalate (PBT) resists UV yellowing and ABS shine for >10 years',
+            '65% ANSI layout keeps dedicated arrow cluster and navigation column while trimming ~35% width',
+          ],
+          teardownStepNote:
+            'Pull the weighted brass rotary knob straight upward, then use a wire keycap puller to extract all 67 PBT keycaps.',
           specs: [
-            { label: 'Key Count', value: '67 Keys (65% ANSI)' },
-            { label: 'Wall Thickness', value: '1.5 mm Double-Shot PBT' },
-            { label: 'Rotary Knob', value: '24-Detent Brass Encoder' },
+            { label: 'Key Count', value: '67 Keys (65% ANSI)', basis: 'Verified Standard' },
+            { label: 'Wall Thickness', value: '~1.5 mm Double-Shot PBT', basis: 'Approximate Dimension' },
+            { label: 'Rotary Knob', value: 'EC11 Quadrature Encoder', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -167,12 +184,29 @@ export function buildKeyboard(
           name: '67× Tactile Mechanical Switches',
           category: 'Electro-Mechanical Actuators',
           material: 'Polycarbonate Top + POM Stems + Gold Leaf',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Each switch houses a 62g progressive coil spring, self-lubricating POM cross-stem, and dual gold-alloy contact pins rated for 80M presses.',
+          workingPrinciple:
+            'Pressing the POM slider stem slides a stepped tactile bump past two beryllium-copper gold-plated leaf springs, momentarily closing the key matrix column-row circuit.',
+          connectedTo:
+            'Snaps firmly into 14×14 mm cutouts on the brass switch plate while both copper/gold pins push vertically into hot-swap PCB sockets.',
+          engineeringImportance:
+            'Individual modular discrete switches provide linear/tactile control and hot-swappable maintenance with zero soldering.',
+          failureModes: [
+            'Key chattering (double-typing) from oxidized leaf contacts or dry debris',
+            'Bent copper contact pin during careless crooked hot-swap insertion',
+          ],
+          technicalFacts: [
+            'Polyoxymethylene (POM) acetal resin provides ultra-low self-lubricating sliding friction',
+            'Cross-point gold contact welding eliminates galvanic oxidation bounce',
+          ],
+          teardownStepNote:
+            'Pinch the north and south switch housing clips with a metal switch puller and pull all 67 tactile switches clear of the brass plate.',
           specs: [
-            { label: 'Switch Type', value: '62g Tactile Bump' },
-            { label: 'Total Travel', value: '3.6 mm (2.0 mm Act.)' },
-            { label: 'Contact Pins', value: '134× Gold-Plated Leaf' },
+            { label: 'Switch Type', value: '~62 g Tactile MX Class', basis: 'Approximate Dimension' },
+            { label: 'Total Travel', value: '3.6 mm (2.0 mm Actuation)', basis: 'Verified Standard' },
+            { label: 'Contact Pins', value: '134× Gold-Plated Leaf Pins', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -215,12 +249,29 @@ export function buildKeyboard(
           name: 'CNC Brass Plate & Poron Gaskets',
           category: 'Acoustic Mount',
           material: 'Sandblasted C260 Brass + Poron Foam',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Stabilizes all 67 switches and isolates typing vibrations from the aluminum chassis via 12 perimeter Poron compression gaskets.',
+          workingPrinciple:
+            'The sandwich assembly floats suspended between top and bottom open-cell urethane Poron foam tabs so hard key bottom-outs flex slightly without metal-on-metal contact.',
+          connectedTo:
+            'Holds switches above the PCB foam and rests solely on 12 elastomeric Poron perimeter shelves milled inside the CNC case.',
+          engineeringImportance:
+            'Acoustic gasket decoupling transforms rigid metallic bottom-out harshness into a cushioned, uniform typing feel across every key.',
+          failureModes: [
+            'Crushed compressed Poron foam tabs losing bounce over multi-year heavy use',
+            'Tarnish fingerprinting on raw unlacquered brass plates during humid assembly',
+          ],
+          technicalFacts: [
+            'C260 cartridge brass offers higher density (~8.5 g/cm³) than FR-4 or polycarbonate plates for brighter acoustics',
+            'Flex-cuts in gasket assemblies balance edge-to-center stiffness gradient',
+          ],
+          teardownStepNote:
+            'Lift the sandblasted C260 brass switch plate + 12 perimeter Poron gasket tabs out of the aluminum chassis.',
           specs: [
-            { label: 'Plate Thickness', value: '1.5 mm C260 Brass' },
-            { label: 'Mount Style', value: '12-Point Gasket Isolated' },
-            { label: 'Damping', value: '3.5 mm Poron Plate Foam' },
+            { label: 'Plate Thickness', value: '1.5 mm C260 Brass', basis: 'Verified Standard' },
+            { label: 'Mount Style', value: '12-Point Gasket Isolated', basis: 'Illustrative Representation' },
+            { label: 'Damping', value: 'Poron Urethane Gaskets', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -286,12 +337,29 @@ export function buildKeyboard(
           name: 'Hot-Swap RGB PCB & Kailh Sockets',
           category: 'Logic & Illumination',
           material: '1.6mm Flex-Cut FR-4 + QMK ARM MCU',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Hosts 67 solderless Kailh hot-swap sockets, 67 south-facing addressable RGB SMD LEDs, and an STM32 ARM microcontroller running QMK firmware.',
+          workingPrinciple:
+            'The MCU scans an anti-ghosting 1N4148 diode matrix at 1,000 Hz while serial SPI-like PWM signals drive per-key RGB SMD LEDs and hot-swap spring wipers grip switch pins.',
+          connectedTo:
+            'Joins via JST daughterboard cable to the external USB-C port bezel, pairs thermally over the battery acoustic pad, and accepts all 67 switches.',
+          engineeringImportance:
+            'South-facing RGB placement avoids physical interference with angled Cherry-profile keycap walls during deep actuation.',
+          failureModes: [
+            'Detached SMD hot-swap socket pads caused by forcing an un-aligned switch pin without rear support',
+            'Static ESD shock zapping USB-C data lines if daughterboard TVS diode fails',
+          ],
+          technicalFacts: [
+            'Open-source QMK/VIA firmware saves custom keymaps and macros directly onto onboard flash memory',
+            'Each key requires a series switching diode to achieve full N-Key Rollover (NKRO)',
+          ],
+          teardownStepNote:
+            'Unplug the JST daughterboard + battery leads and lift the 1.6 mm hot-swap PCB assembly out of the bottom case.',
           specs: [
-            { label: 'Sockets', value: '67× Kailh Hot-Swap' },
-            { label: 'Illumination', value: '67× Per-Key ARGB SMD' },
-            { label: 'Firmware', value: 'QMK / VIA 1,000 Hz' },
+            { label: 'Sockets', value: '67× Kailh Hot-Swap', basis: 'Verified Standard' },
+            { label: 'Illumination', value: '67× South-Facing ARGB', basis: 'Illustrative Representation' },
+            { label: 'Firmware', value: 'QMK / VIA 1,000 Hz NKRO', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -347,12 +415,29 @@ export function buildKeyboard(
           name: 'Dual 4,000 mAh Cells & Acoustic Pad',
           category: 'Power & Acoustics',
           material: 'Molded Silicone + Twin Polymer Cells',
+          accuracyTag: 'Approximate Dimension',
           engineeringFunction:
             'Eliminates hollow case ping across the lower aluminum cavity while delivering 14.8 Wh of rechargeable 2.4 GHz wireless power.',
+          workingPrinciple:
+            'Viscoelastic Shore 30A silicone converts acoustic sound waves inside the hollow aluminum tub into negligible thermal losses while parallel Li-Po pouches sustain wireless polling.',
+          connectedTo:
+            'Nests cleanly in milled lower-case floor pockets and connects via protected BMS thermistor cable to the main QMK PCB.',
+          engineeringImportance:
+            'CNC aluminum cases ring tuning-fork frequencies unless filled with dense elastomeric silicone and recessed cell pockets.',
+          failureModes: [
+            'Swell hazard if non-compliant high-voltage phone chargers bypass BMS regulation',
+            'Trapped silicone edge pinching gasket travel if misaligned during reassembly',
+          ],
+          technicalFacts: [
+            'Twin thin split cells allow the sloped 6.5° chassis profile to maintain ultra-low front typing height',
+            'Turning off per-key RGB LEDs stretches wireless runtime from ~20 hours past ~200 hours',
+          ],
+          teardownStepNote:
+            'Lift the Shore 30A silicone case dampener pad together with the dual 2,000 mAh wireless polymer battery cells.',
           specs: [
-            { label: 'Total Capacity', value: '4,000 mAh (2× 2,000)' },
-            { label: 'Acoustic Core', value: 'Shore 30A Silicone' },
-            { label: 'Wireless Life', value: '240 Hours (LED Off)' },
+            { label: 'Total Capacity', value: '~4,000 mAh (2× 2,000)', basis: 'Approximate Dimension' },
+            { label: 'Acoustic Core', value: 'Shore 30A Molded Silicone', basis: 'Verified Standard' },
+            { label: 'Wireless Life', value: 'Up to ~240 hrs (LED Off)', basis: 'Illustrative Representation' },
           ],
           isShell: false,
         },
@@ -396,6 +481,21 @@ export function buildKeyboard(
       )
     );
 
+    // Underside 4 corner non-slip silicone desk bumpons
+    const feetTransforms: InstanceTransform[] = [
+      { x: -1.96, y: -0.125, z: -0.62 },
+      { x: 1.96, y: -0.125, z: -0.62 },
+      { x: -1.96, y: -0.125, z: 0.62 },
+      { x: 1.96, y: -0.125, z: 0.62 },
+    ];
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 16)),
+        factory.rubber(0x0f172a, 0.92),
+        feetTransforms
+      )
+    );
+
     parts.push(
       finalizePart(
         {
@@ -404,12 +504,29 @@ export function buildKeyboard(
           name: 'CNC 6063 Aluminum Case & Brass Weight',
           category: 'Structural Chassis',
           material: '6063 Anodized Aluminum + PVD Brass Weight',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
-            'Provides a 1.8 kg resonant-free typing foundation machined from solid billet aluminum with an inlaid brass sole weight and 6.5° typing angle.',
+            'Provides a 1.8 kg resonant-free typing foundation machined from solid billet aluminum with an inlaid brass sole weight, 4 silicone feet, and 6.5° typing angle.',
+          workingPrinciple:
+            '5-axis CNC milling carves the unibody from solid 6063 aluminum billet while an inlaid PVD-coated brass sole mass shifts resonance modes downward.',
+          connectedTo:
+            'Clamps the brass plate Poron gaskets around its interior lip and fastens top-to-bottom via 8 countersunk hex bolts concealed beneath corner feet.',
+          engineeringImportance:
+            'High mass + high-friction silicone feet prevent desk sliding while absorbing acoustic desk-top coupling.',
+          failureModes: [
+            'Galled aluminum threads if stainless hex screws are cross-threaded during closure',
+            'Micro-scratching on mirror-polished PVD brass weight without soft deskmat',
+          ],
+          technicalFacts: [
+            '6063-T6 billet aluminum anodizes uniformly without casting porosity streaks',
+            'Hidden recessed screws beneath silicone feet keep the bottom aesthetic seamless',
+          ],
+          teardownStepNote:
+            'Switch to Bottom View to inspect the inlaid PVD brass weight, 4 corner silicone feet, and 8 hex case assembly fasteners.',
           specs: [
-            { label: 'Billet Alloy', value: '6063-T6 Bead-Blasted' },
-            { label: 'Typing Angle', value: '6.5° Ergonomic Slope' },
-            { label: 'Total Mass', value: '1,840 g Assembled' },
+            { label: 'Billet Alloy', value: '6063-T6 CNC Anodized', basis: 'Verified Standard' },
+            { label: 'Typing Angle', value: '~6.5° Ergonomic Slope', basis: 'Approximate Dimension' },
+            { label: 'Assembled Mass', value: '~1,840 g With Brass Sole', basis: 'Approximate Dimension' },
           ],
           isShell: true,
         },
@@ -428,6 +545,13 @@ export function buildKeyboard(
     id: 'keyboard',
     name: 'Mechanical Keyboard',
     subtitle: '65% Gasket-Mount Hot-Swap Studio',
+    classification: {
+      modelClass: '65% Custom Gasket-Mount Mechanical Keyboard',
+      representationNotice: 'Illustrative MX hot-swap switch matrix & gasket-isolated aluminum build',
+      approximateDimensions: 'Chassis ~318 × 114 × 32 mm (6.5° Slope)',
+      verifiedStandards: 'Cherry MX Footprint · Kailh Hot-Swap · QMK/VIA 1 kHz NKRO · 6063 Aluminum + C260 Brass',
+      illustrativeNote: 'Switch count matches full 67-key 65% ANSI layout with instanced springs/stems/sockets',
+    },
     root,
     parts,
     defaultCameraPosition: new THREE.Vector3(3.35, 3.85, 4.1),

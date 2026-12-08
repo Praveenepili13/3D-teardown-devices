@@ -1,6 +1,6 @@
 {
   "name": "3D Device Teardown & Assembly Lab",
-  "description": "Interactive 3D hardware teardown and assembly studio featuring procedural smartphone, mechanical wristwatch, gaming controller, and drone models with X-ray and component isolation.",
+  "description": "Interactive 3D hardware teardown and assembly simulator featuring 8 detailed devices—Smartphone, Workstation Laptop, Mechanical Watch, GPU, Mirrorless Camera, Drone, Controller, and Keyboard—with full 360° underside inspection and step-by-step disassembly.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

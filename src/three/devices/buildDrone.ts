@@ -89,12 +89,29 @@ export function buildDrone(
           name: 'Quick-Release Tri-Blade Propellers (×4)',
           category: 'Aerodynamics',
           material: 'Glass-Reinforced Polyamide + Anodized Lock Nuts',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Matched CW/CCW counter-rotating 5.1" pitched airfoils cancel yaw torque while serrated M5 nylon-insert nuts lock securely under thrust.',
+          workingPrinciple:
+            'Diagonal motor pairs spin in opposite directions (CW/CCW) with mirrored blade pitch so aerodynamic drag reaction torques cancel cleanly in hover.',
+          connectedTo:
+            'Clamped tightly onto M5 threaded titanium motor shafts with left- and right-hand serrated flange nuts.',
+          engineeringImportance:
+            'Even a 0.2 g tip chip induces severe high-frequency vibration that saturates the IMU gyro and triggers fly-aways.',
+          failureModes: [
+            'Hairline hub crack from gate/branch strikes leading to mid-flight blade shear',
+            'Mounting a CW prop on a CCW motor causing instant flip on takeoff',
+          ],
+          technicalFacts: [
+            'Serrated flange teeth bite softly into aluminum hubs to prevent prop nut back-off during active braking',
+            'Glass-reinforced nylon balances rigid blade pitch at 25,000+ RPM without brittle shattering',
+          ],
+          teardownStepNote:
+            'Grip each motor bell firmly, spin off the serrated M5 lock nuts, and remove all four tri-blade propellers.',
           specs: [
-            { label: 'Diameter × Pitch', value: '5.1" × 4.3"' },
-            { label: 'Blade Count', value: '3-Blade Low-Noise' },
-            { label: 'Lock Mechanism', value: 'M5 Serrated Flanged Nut' },
+            { label: 'Diameter × Pitch', value: '5.1" × 4.3" Tri-Blade', basis: 'Approximate Dimension' },
+            { label: 'Torque Balance', value: '2× CW / 2× CCW Pairs', basis: 'Verified Standard' },
+            { label: 'Lock Mechanism', value: 'M5 Serrated Flange Nut', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -147,12 +164,29 @@ export function buildDrone(
           name: 'Carbon Canopy & GPS Module',
           category: 'Aerodynamic Fairing',
           material: '3K Twill Carbon + Ceramic GNSS Patch',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Streamlines airflow over the avionics stack and houses the multi-constellation ceramic GNSS patch antenna beneath a low-loss carbon dome.',
+          workingPrinciple:
+            'Forward ram vents duct cool slipstream air across the flight controller VTX while the ceramic patch receives L1/L5 satellite timing signals for RTH hover lock.',
+          connectedTo:
+            'Bolted atop the six anodized standoffs above the flight stack and wired to the flight controller UART port.',
+          engineeringImportance:
+            'Positions the GNSS patch and compass magnetometer farthest from high-current ESC busbars to prevent magnetic heading drift.',
+          failureModes: [
+            'Cracked brittle ceramic GPS patch after inverted roof landing',
+            'RF attenuation if conductive carbon plate directly covers the active ceramic face',
+          ],
+          technicalFacts: [
+            'Multi-band GNSS tracks 20+ simultaneous GPS/Galileo/BeiDou satellites for sub-meter loiter hold',
+            'Open-cell ram cooling ducts lower VTX SoC temperatures by 18 °C in forward flight',
+          ],
+          teardownStepNote:
+            'Remove the upper standoff hex screws, unplug the GNSS UART micro-JST lead, and lift the upper carbon canopy.',
           specs: [
-            { label: 'Composite Layup', value: '3K Twill Prepreg' },
-            { label: 'GNSS Receiver', value: 'GPS / Galileo / BeiDou' },
-            { label: 'Drag Coeff.', value: 'Cd 0.34' },
+            { label: 'Composite Layup', value: '3K Twill Prepreg + Mold', basis: 'Verified Standard' },
+            { label: 'GNSS Receiver', value: 'GPS / Galileo / BeiDou', basis: 'Verified Standard' },
+            { label: 'Cooling', value: 'Triple Ram-Air Intake Vents', basis: 'Illustrative Representation' },
           ],
           isShell: true,
         },
@@ -254,12 +288,30 @@ export function buildDrone(
           name: '2306 Brushless Motors (48-Pole Stators)',
           category: 'Propulsion',
           material: '7075-T6 Rotor Bells + Oxygen-Free Copper',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             '1950KV 12N14P permanent-magnet synchronous outrunners featuring 48 exposed copper-wound stator poles and 16 M3 titanium mounting bolts.',
+          workingPrinciple:
+            'The ESC switches 3-phase trapezoidal/FOC currents through 12 stator teeth per motor, pulling 14 curved N52SH rotor magnets via rotating magnetic fields at up to 28,000 RPM.',
+          connectedTo:
+            'Three silicone motor phase leads solder directly to the 4-in-1 ESC pads while 4 M3 bolts anchor each motor flange to the carbon arm tips.',
+          engineeringImportance:
+            'Hollow titanium shafts and curved N52SH arc magnets minimize air-gap reluctance for instantaneous throttle torque response.',
+          failureModes: [
+            'Phase winding insulation melt from blocked rotor stall (>180 °C)',
+            'Bent 7075 rotor bell causing magnet rub and ESC desync crashes',
+            'Gritty radial ball bearings after dusty dirt landings',
+          ],
+          technicalFacts: [
+            '12N14P stator-to-pole ratio eliminates cogging ripple for smooth gimbal footage',
+            'Single-strand high-temp enamel copper wire improves slot fill factor',
+          ],
+          teardownStepNote:
+            'Invert or inspect underside arm tips to unfasten the 16 M3 motor mounting bolts, then desolder the 3-phase motor wires.',
           specs: [
-            { label: 'Stator Config', value: '12N14P (48 Coils Total)' },
-            { label: 'Magnet Arc', value: 'N52SH Curved Neodymium' },
-            { label: 'Peak Thrust', value: '1.42 kgf per Motor' },
+            { label: 'Stator Config', value: '12N14P (48 Coils Total)', basis: 'Verified Standard' },
+            { label: 'Magnet Arc', value: 'N52SH Curved Neodymium', basis: 'Verified Standard' },
+            { label: 'Motor Class', value: '2306 ~1950 KV Outrunner', basis: 'Approximate Dimension' },
           ],
           isShell: false,
         },
@@ -359,12 +411,29 @@ export function buildDrone(
           name: 'Flight Controller & 4-in-1 ESC Stack',
           category: 'Avionics & Power Control',
           material: '2oz Copper 6-Layer PCB + STM32H7',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Executes 8 kHz PID attitude loops on silicone vibration bobbins and switches 55 A per motor across 12 MOSFETs and 36 MLCC filter capacitors.',
+          workingPrinciple:
+            'The flight controller IMU samples angular rates at 8 kHz, runs PID + Kalman filtering on the STM32 MCU, and outputs DShot600 digital throttle packets to the 4-in-1 MOSFET ESC.',
+          connectedTo:
+            'Soft-mounted on 4 silicone stack bobbins in the center frame; bridges to the 4 motors, battery XT60 lead, GNSS module, and 3-axis gimbal.',
+          engineeringImportance:
+            'Silicone isolation bobbins mechanically low-pass filter propeller harmonics so the PID loop never amplifies motor noise.',
+          failureModes: [
+            'MOSFET avalanche punch-through during active braking without low-ESR electrolytic cap',
+            'Torn FC-to-ESC 8-pin ribbon cable during hard crashes',
+          ],
+          technicalFacts: [
+            'DShot600 bidirectional protocol reads live motor eRPM back to notch-filter prop harmonics dynamically',
+            '470 µF front capacitor absorbs 60+ V regenerative braking voltage spikes',
+          ],
+          teardownStepNote:
+            'Unplug the inter-board 8-pin harness, unbolt the 4 nylon stack nuts, and lift the FC and 4-in-1 ESC boards off the silicone bobbins.',
           specs: [
-            { label: 'Processor', value: '480 MHz STM32H743' },
-            { label: 'ESC Stage', value: '12× MOSFET + 36× MLCC' },
-            { label: 'Isolation', value: '4× Silicone Bobbins' },
+            { label: 'Processor Class', value: 'STM32H7 480 MHz Class', basis: 'Illustrative Representation' },
+            { label: 'ESC Power Stage', value: '12× MOSFET + 36× MLCC', basis: 'Illustrative Representation' },
+            { label: 'Vibration Mount', value: '4× Silicone Bobbins', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -427,12 +496,29 @@ export function buildDrone(
           name: '4S High-Discharge Flight Battery',
           category: 'Energy Storage',
           material: 'High-Rate LiHV Pouch + Flame-Retardant Case',
+          accuracyTag: 'Approximate Dimension',
           engineeringFunction:
             'Delivers sustained 45C discharge current through gold XT60 blades with cell-balancing BMS telemetry and a 4-LED charge gauge.',
+          workingPrinciple:
+            'Four stacked high-rate lithium pouch cells in series (4S1P, 15.4 V nominal) supply sudden 80+ A punch-out currents while an internal fuel-gauge monitors cell balance.',
+          connectedTo:
+            'Slides into the rear battery bay rail and locks electrically onto the main XT60 high-current gold blade receptacle.',
+          engineeringImportance:
+            'High energy-to-weight density directly dictates hover duration (~28 min) while center-of-gravity alignment keeps pitch/roll authority neutral.',
+          failureModes: [
+            'Internal resistance mismatch causing deep-discharge cell puffing',
+            'XT60 gold spring-leaf spread leading to intermittent brownouts',
+          ],
+          technicalFacts: [
+            'Auto-storage BMS gradually bleeds full packs to 3.85 V/cell if idle >7 days to preserve longevity',
+            'Gold-plated banana bullets inside XT60 housings carry 60 A continuous without overheating',
+          ],
+          teardownStepNote:
+            'Depress the twin side latch tabs and slide the 4S intelligent flight battery rearward out of the XT60 bay.',
           specs: [
-            { label: 'Configuration', value: '4S1P 15.4 V LiHV' },
-            { label: 'Energy', value: '59.3 Wh (3,850 mAh)' },
-            { label: 'Flight Time', value: '28 Minutes Hover' },
+            { label: 'Configuration', value: '4S1P ~15.4 V LiHV', basis: 'Approximate Dimension' },
+            { label: 'Energy', value: '~59.3 Wh (3,850 mAh)', basis: 'Approximate Dimension' },
+            { label: 'Connector', value: 'XT60 High-Current', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -501,20 +587,55 @@ export function buildDrone(
       )
     );
 
+    // Underside optical-flow camera + dual infrared TOF hover altitude sensors on belly
+    const sensorPod = new THREE.Mesh(
+      createRoundedRectPlate(0.32, 0.42, 0.04, 0.04, 0.004, 0.004),
+      factory.mattePlastic(0x0f172a, 0.35)
+    );
+    sensorPod.rotation.x = Math.PI / 2;
+    sensorPod.position.set(0, -0.04, 0.12);
+    group.add(sensorPod);
+
+    for (const sz of [0.02, 0.22]) {
+      const opticEye = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 18)),
+        factory.glass(0x38bdf8, 0.42, 1.58)
+      );
+      opticEye.position.set(0, -0.058, sz);
+      group.add(opticEye);
+    }
+
     parts.push(
       finalizePart(
         {
           id: 'drone-frame',
           layerIndex: 6,
-          name: 'True-X Carbon-Fiber Airframe',
+          name: 'True-X Carbon Airframe & Belly VPS',
           category: 'Structural Airframe',
-          material: '5mm Aerospace Carbon + Titanium Hardware',
+          material: '5mm Aerospace Carbon + Optical-Flow TOF',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
-            'Forms a resonant-damped rigid X-geometry chassis secured by 6 anodized standoffs and 18 titanium countersunk fasteners.',
+            'Forms a resonant-damped rigid X-geometry chassis with underside Optical-Flow & TOF altitude sensors, 6 standoffs, and 18 titanium screws.',
+          workingPrinciple:
+            'Woven 3K carbon laminate resists torsion at natural frequencies above motor RPM, while the underside vision positioning system (VPS) locks indoor hover without GPS.',
+          connectedTo:
+            'Carries all four brushless motors, ESC/FC stack, front camera gimbal, belly VPS module, and shock-absorbing rubber landing skids.',
+          engineeringImportance:
+            'Underside TOF laser & downward optical camera enable millimeter-accurate indoor hovering and automated ground-effect landing flares.',
+          failureModes: [
+            'Carbon arm delamination after high-speed concrete crash',
+            'Scratched or mud-fouled belly TOF emitter causing indoor altitude bounce',
+          ],
+          technicalFacts: [
+            'True-X geometry keeps roll and pitch inertia identical for symmetrical acrobatics',
+            'ToF sensors measure ground clearance up to 10 m using 940 nm laser pulses',
+          ],
+          teardownStepNote:
+            'Switch to Bottom View to inspect the belly optical-flow/TOF sensors and 18 titanium countersunk bottom plate screws.',
           specs: [
-            { label: 'Wheelbase', value: '245 mm Diagonal' },
-            { label: 'Arm Thickness', value: '5.0 mm Unibody' },
-            { label: 'Fasteners', value: '18× M3 Titanium Hex' },
+            { label: 'Wheelbase', value: '~245 mm True-X', basis: 'Approximate Dimension' },
+            { label: 'Underside VPS', value: 'Optical Flow + IR ToF', basis: 'Verified Standard' },
+            { label: 'Fasteners', value: '18× M3 Titanium Hex', basis: 'Illustrative Representation' },
           ],
           isShell: true,
         },
@@ -610,12 +731,29 @@ export function buildDrone(
           name: '3-Axis Stabilized 4K Camera Gimbal',
           category: 'Imaging Payload',
           material: 'CNC Magnesium Alloy + Silicone Isolators',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Decouples high-frequency airframe harmonics via 4 elastomeric damper balls and stabilizes pitch/roll/yaw within ±0.01°.',
+          workingPrinciple:
+            'Three brushless direct-drive gimbal motors read a dedicated nose IMU and counter-rotate pitch, roll, and yaw within milliseconds against frame banking.',
+          connectedTo:
+            'Suspended beneath the nose plate on 4 soft silicone vibration isolators and linked via a slender coaxial video/gimbal flex.',
+          engineeringImportance:
+            'Transforms violent multirotor tilt maneuvering into steady cinema-grade horizon-locked 4K footage.',
+          failureModes: [
+            'Torn coaxial gimbal ribbon after nose-first crash impact',
+            'Gimbal motor overload fault if camera protective cap is left attached on boot',
+          ],
+          technicalFacts: [
+            'Direct-drive gimbal motors use silent sinusoidal FOC drive with zero gear backlash',
+            'Four diagonally tuned damper balls isolate vibrations above ~45 Hz',
+          ],
+          teardownStepNote:
+            'Unplug the slim micro-coaxial gimbal cable and pop the four silicone isolator balls free from the front airframe bracket.',
           specs: [
-            { label: 'Video Capture', value: '4K / 60 fps 10-Bit' },
-            { label: 'Stabilization', value: '±0.01° Angular Precision' },
-            { label: 'FOV', value: '84° f/2.8 Equivalent' },
+            { label: 'Video Capture', value: '4K / 60 fps 10-Bit', basis: 'Illustrative Representation' },
+            { label: 'Stabilization', value: '3-Axis Brushless (±0.01°)', basis: 'Approximate Dimension' },
+            { label: 'Isolation', value: '4× Silicone Damper Balls', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -634,6 +772,13 @@ export function buildDrone(
     id: 'drone',
     name: 'Quadcopter Drone',
     subtitle: 'Modular Aerial Robotics Platform',
+    classification: {
+      modelClass: '5-Inch Class Camera & Freestyle Quadcopter',
+      representationNotice: 'Illustrative propulsion & avionics stack using standard brushless FOC architecture',
+      approximateDimensions: 'Wheelbase ~245 mm Diagonal',
+      verifiedStandards: '12N14P Brushless FOC · XT60 DC Bus · 3-Axis Gimbal · Optical-Flow VPS',
+      illustrativeNote: 'Airframe geometry and board stack are proportionally stylized for layer clarity',
+    },
     root,
     parts,
     defaultCameraPosition: new THREE.Vector3(3.45, 3.85, 4.35),

@@ -10,6 +10,7 @@ export interface MaterialFactory {
   rubber: (color: number, roughness?: number) => THREE.MeshStandardMaterial;
   glass: (color: number, opacitySoft?: number, ior?: number) => THREE.MeshPhysicalMaterial;
   texturedPbr: (map: THREE.Texture, roughness: number, metalness: number, clearcoat?: number) => THREE.MeshPhysicalMaterial;
+  translucentTexture: (map: THREE.Texture, opacity?: number) => THREE.MeshPhysicalMaterial;
   emissive: (color: number, emissiveColor: number, intensity?: number) => THREE.MeshStandardMaterial;
   disposeAll: () => void;
 }
@@ -89,6 +90,22 @@ export function createMaterialFactory(
           metalness,
           clearcoat,
           envMapIntensity: 1.0,
+        })
+      );
+    },
+    translucentTexture(map, opacity = 0.82) {
+      trackDisposable(map);
+      return trackDisposable(
+        new THREE.MeshPhysicalMaterial({
+          map,
+          transparent: true,
+          opacity,
+          roughness: 0.14,
+          metalness: 0.1,
+          clearcoat: 0.9,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          envMapIntensity: 1.15,
         })
       );
     },

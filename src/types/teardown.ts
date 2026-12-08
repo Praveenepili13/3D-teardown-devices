@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 
 export type DeviceId =
   | 'smartphone'
+  | 'laptop'
   | 'watch'
   | 'controller'
   | 'drone'
@@ -9,9 +10,24 @@ export type DeviceId =
   | 'camera'
   | 'keyboard';
 
+export type CameraPresetId =
+  | 'front'
+  | 'back'
+  | 'left'
+  | 'right'
+  | 'top'
+  | 'bottom'
+  | 'reset';
+
+export type AccuracyTag =
+  | 'Verified Standard'
+  | 'Approximate Dimension'
+  | 'Illustrative Representation';
+
 export interface ComponentSpec {
   label: string;
   value: string;
+  basis?: AccuracyTag;
 }
 
 export interface ComponentMeta {
@@ -21,8 +37,23 @@ export interface ComponentMeta {
   category: string;
   material: string;
   engineeringFunction: string;
+  workingPrinciple?: string;
+  connectedTo?: string;
+  engineeringImportance?: string;
+  failureModes?: string[];
+  technicalFacts?: string[];
+  teardownStepNote?: string;
+  accuracyTag?: AccuracyTag;
   specs: ComponentSpec[];
   isShell: boolean;
+}
+
+export interface DeviceClassification {
+  modelClass: string;
+  representationNotice: string;
+  approximateDimensions: string;
+  verifiedStandards: string;
+  illustrativeNote: string;
 }
 
 export interface MaterialTrack {
@@ -58,6 +89,7 @@ export interface BuiltDevice {
   id: DeviceId;
   name: string;
   subtitle: string;
+  classification?: DeviceClassification;
   root: THREE.Group;
   parts: BuiltPart[];
   defaultCameraPosition: THREE.Vector3;

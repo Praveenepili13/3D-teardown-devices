@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomControlDock } from './components/BottomControlDock';
-import { DeviceCatalog } from './components/DeviceCatalog';
+import { CATALOG_DEVICES, DeviceCatalog } from './components/DeviceCatalog';
 import { InspectorPanel } from './components/InspectorPanel';
 import { TopDeviceBar } from './components/TopDeviceBar';
 import { TeardownStage } from './three/TeardownStage';
-import type { ComponentMeta, DeviceId, PartStatusSnapshot } from './types/teardown';
+import type {
+  CameraPresetId,
+  ComponentMeta,
+  DeviceClassification,
+  DeviceId,
+  PartStatusSnapshot,
+} from './types/teardown';
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -12,6 +18,9 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<'catalog' | 'studio'>('catalog');
   const [activeDevice, setActiveDevice] = useState<DeviceId>('smartphone');
+  const [deviceClassification, setDeviceClassification] = useState<
+    DeviceClassification | undefined
+  >(undefined);
   const [deviceParts, setDeviceParts] = useState<ComponentMeta[]>([]);
   const [partStatuses, setPartStatuses] = useState<PartStatusSnapshot[]>([]);
   const [selectedPart, setSelectedPart] = useState<ComponentMeta | null>(null);
@@ -28,7 +37,10 @@ export default function App() {
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
-  // Initialize Three.js TeardownStage whenever entering 'studio' view
+  // Step-by-Step Guided Teardown Playback State
+  const [teardownStep, setTeardownStep] = useState(0);
+  const [teardownPlaying, setTeardownPlaying] = useState(false);
+
   useEffect(() => {
     if (activeView !== 'studio') return;
     const container = mountRef.current;
@@ -45,9 +57,12 @@ export default function App() {
       onHoverPart: (meta, isExploded) => {
         setHoveredPart(meta ? { meta, isExploded } : null);
       },
-      onDeviceLoaded: (parts, statuses) => {
+      onDeviceLoaded: (parts, statuses, classification) => {
         setDeviceParts(parts);
         setPartStatuses(statuses);
+        setDeviceClassification(classification);
+        setTeardownStep(0);
+        setTeardownPlaying(false);
       },
       onPartsChanged: (statuses) => {
         setPartStatuses(statuses);
@@ -73,6 +88,80 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeView]);
 
+  // Auto-step timer for Start Teardown simulation
+  useEffect(() => {
+    if (activeView !== 'studio' || !teardownPlaying || deviceParts.length === 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setTeardownStep((prev) => {
+        const next = prev + 1;
+        if (next > deviceParts.length) {
+          setTeardownPlaying(false);
+          return prev;
+        }
+        stageRef.current?.setExplodeSequenceCount(next);
+        if (next >= deviceParts.length) {
+          setTeardownPlaying(false);
+        }
+        return next;
+      });
+    }, 1300);
+
+    return () => window.clearInterval(timer);
+  }, [activeView, teardownPlaying, deviceParts.length]);
+
+  const handleToggleTeardownPlay = useCallback(() => {
+    if (deviceParts.length === 0) return;
+    if (teardownPlaying) {
+      setTeardownPlaying(false);
+      return;
+    }
+    setIsolatedPartId(null);
+    stageRef.current?.setIsolatePart(null);
+
+    if (teardownStep >= deviceParts.length) {
+      setTeardownStep(1);
+      stageRef.current?.setExplodeSequenceCount(1);
+      setTeardownPlaying(true);
+    } else if (teardownStep === 0) {
+      setTeardownStep(1);
+      stageRef.current?.setExplodeSequenceCount(1);
+      setTeardownPlaying(true);
+    } else {
+      setTeardownPlaying(true);
+    }
+  }, [deviceParts.length, teardownPlaying, teardownStep]);
+
+  const handleNextTeardownStep = useCallback(() => {
+    if (deviceParts.length === 0) return;
+    setTeardownPlaying(false);
+    setIsolatedPartId(null);
+    stageRef.current?.setIsolatePart(null);
+    setTeardownStep((prev) => {
+      const next = Math.min(deviceParts.length, prev + 1);
+      stageRef.current?.setExplodeSequenceCount(next);
+      return next;
+    });
+  }, [deviceParts.length]);
+
+  const handlePrevTeardownStep = useCallback(() => {
+    if (deviceParts.length === 0) return;
+    setTeardownPlaying(false);
+    setIsolatedPartId(null);
+    stageRef.current?.setIsolatePart(null);
+    setTeardownStep((prev) => {
+      const next = Math.max(0, prev - 1);
+      stageRef.current?.setExplodeSequenceCount(next);
+      return next;
+    });
+  }, [deviceParts.length]);
+
+  const handleCameraPreset = useCallback((preset: CameraPresetId) => {
+    stageRef.current?.setCameraPreset(preset);
+  }, []);
+
   // Keyboard shortcuts inside studio
   useEffect(() => {
     if (activeView !== 'studio') return;
@@ -83,15 +172,44 @@ export default function App() {
       } else if (e.key === 'Escape' && isolatedPartId) {
         setIsolatedPartId(null);
         stageRef.current?.setIsolatePart(null);
+      } else if (e.key === 'r' || e.key === 'R') {
+        stageRef.current?.setCameraPreset('reset');
+      } else if (e.key === '1') {
+        stageRef.current?.setCameraPreset('front');
+      } else if (e.key === '2') {
+        stageRef.current?.setCameraPreset('back');
+      } else if (e.key === '3') {
+        stageRef.current?.setCameraPreset('left');
+      } else if (e.key === '4') {
+        stageRef.current?.setCameraPreset('right');
+      } else if (e.key === '5') {
+        stageRef.current?.setCameraPreset('top');
+      } else if (e.key === '6') {
+        stageRef.current?.setCameraPreset('bottom');
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        handleToggleTeardownPlay();
+      } else if (e.key === 'ArrowRight') {
+        handleNextTeardownStep();
+      } else if (e.key === 'ArrowLeft') {
+        handlePrevTeardownStep();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeView, isolatedPartId]);
+  }, [
+    activeView,
+    isolatedPartId,
+    handleToggleTeardownPlay,
+    handleNextTeardownStep,
+    handlePrevTeardownStep,
+  ]);
 
   const handleOpenDeviceFromCatalog = useCallback((id: DeviceId) => {
     setActiveDevice(id);
     setExplodeValue(0);
+    setTeardownStep(0);
+    setTeardownPlaying(false);
     setIsolatedPartId(null);
     setSelectedPart(null);
     setHoveredPart(null);
@@ -104,6 +222,8 @@ export default function App() {
     setSelectedPart(null);
     setHoveredPart(null);
     setExplodeValue(0);
+    setTeardownStep(0);
+    setTeardownPlaying(false);
     setXrayMode(false);
     setActiveView('catalog');
   }, []);
@@ -111,6 +231,8 @@ export default function App() {
   const handleSelectDeviceInStudio = useCallback((id: DeviceId) => {
     setActiveDevice(id);
     setExplodeValue(0);
+    setTeardownStep(0);
+    setTeardownPlaying(false);
     setIsolatedPartId(null);
     setSelectedPart(null);
     setHoveredPart(null);
@@ -118,16 +240,21 @@ export default function App() {
   }, []);
 
   const handleExplodeChange = useCallback((val: number) => {
+    setTeardownPlaying(false);
     setExplodeValue(val);
     stageRef.current?.setGlobalExplode(val);
   }, []);
 
   const handleExplodeAll = useCallback(() => {
+    setTeardownPlaying(false);
+    setTeardownStep(deviceParts.length);
     setExplodeValue(1);
     stageRef.current?.setGlobalExplode(1);
-  }, []);
+  }, [deviceParts.length]);
 
   const handleReassembleAll = useCallback(() => {
+    setTeardownPlaying(false);
+    setTeardownStep(0);
     setExplodeValue(0);
     setIsolatedPartId(null);
     stageRef.current?.setIsolatePart(null);
@@ -140,10 +267,6 @@ export default function App() {
       stageRef.current?.setXrayMode(next);
       return next;
     });
-  }, []);
-
-  const handleResetView = useCallback(() => {
-    stageRef.current?.resetCameraView();
   }, []);
 
   const handleToggleWatchRunning = useCallback(() => {
@@ -163,8 +286,13 @@ export default function App() {
     });
   }, [selectedPart]);
 
+  const handleFocusPart = useCallback((partId: string) => {
+    stageRef.current?.focusPartById(partId);
+  }, []);
+
   const handleToggleDismantle = useCallback(() => {
     if (!selectedPart) return;
+    setTeardownPlaying(false);
     stageRef.current?.togglePartDismantle(selectedPart.id);
   }, [selectedPart]);
 
@@ -216,9 +344,17 @@ export default function App() {
       ? partStatuses.find((s) => s.id === selectedPart.id)?.isExploded ?? selectedExploded
       : false;
 
+  const activeDeviceName =
+    CATALOG_DEVICES.find((d) => d.id === activeDevice)?.name || 'Hardware Assembly';
+
+  const activeStageMeta =
+    teardownStep > 0 && teardownStep <= deviceParts.length
+      ? deviceParts[teardownStep - 1]
+      : null;
+
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#0b0e14]">
-      {/* Dedicated WebGL Mount Container */}
+      {/* Dedicated Full-Viewport WebGL Mount */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
       {/* Top Navigation & Device Selector */}
@@ -243,9 +379,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Subtle Hover Nameplate above Bottom Dock */}
-      {hoveredPart && !dockCollapsed && (
-        <div className="fixed bottom-[106px] left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3.5 py-1.5 rounded-lg bg-[#121620]/95 border border-white/10 text-xs text-slate-200 whitespace-nowrap shadow-lg">
+      {/* Subtle Hover Nameplate OR Active Teardown Stage Instruction above Bottom Dock */}
+      {hoveredPart && !dockCollapsed ? (
+        <div className="fixed bottom-[134px] left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3.5 py-1.5 rounded-lg bg-[#121620]/95 border border-white/10 text-xs text-slate-200 whitespace-nowrap shadow-lg">
           <span className="font-medium text-white">{hoveredPart.meta.name}</span>
           <span className="mx-2 text-slate-500" aria-hidden="true">
             ·
@@ -253,17 +389,43 @@ export default function App() {
           <span className="text-sky-300">
             {hoveredPart.isExploded ? 'Click to snap back' : 'Click to dismantle'}
           </span>
+          <span className="mx-2 text-slate-600 hidden sm:inline" aria-hidden="true">
+            ·
+          </span>
+          <span className="text-slate-400 hidden sm:inline">Double-click to focus</span>
         </div>
-      )}
+      ) : activeStageMeta && !dockCollapsed ? (
+        <div className="fixed bottom-[134px] left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[min(780px,92vw)] px-4 py-2 rounded-lg bg-[#121620]/95 border border-white/10 text-xs text-slate-200 shadow-lg text-center">
+          <span className="font-mono-tabular text-sky-300 font-medium">
+            Step {teardownStep} of {deviceParts.length}
+          </span>
+          <span className="mx-2 text-slate-500" aria-hidden="true">
+            ·
+          </span>
+          <span className="font-medium text-white">{activeStageMeta.name}</span>
+          {activeStageMeta.teardownStepNote && (
+            <>
+              <span className="mx-2 text-slate-500" aria-hidden="true">
+                —
+              </span>
+              <span className="text-slate-300">{activeStageMeta.teardownStepNote}</span>
+            </>
+          )}
+        </div>
+      ) : null}
 
       {/* Component Inspector Side Card */}
       {selectedPart && (
         <InspectorPanel
+          deviceId={activeDevice}
+          deviceName={activeDeviceName}
+          classification={deviceClassification}
           part={selectedPart}
           allParts={deviceParts}
           isExploded={currentSelectedExploded}
           isIsolated={isolatedPartId === selectedPart.id}
           onSelectPartId={handleSelectPartId}
+          onFocusPart={handleFocusPart}
           onToggleDismantle={handleToggleDismantle}
           onToggleIsolate={handleToggleIsolate}
           onStepPart={handleStepPart}
@@ -279,10 +441,16 @@ export default function App() {
         onReassembleAll={handleReassembleAll}
         xrayMode={xrayMode}
         onToggleXray={handleToggleXray}
-        onResetView={handleResetView}
+        onCameraPreset={handleCameraPreset}
         activeDevice={activeDevice}
         watchRunning={watchRunning}
         onToggleWatchRunning={handleToggleWatchRunning}
+        teardownPlaying={teardownPlaying}
+        teardownStep={teardownStep}
+        totalSteps={deviceParts.length}
+        onToggleTeardownPlay={handleToggleTeardownPlay}
+        onPrevTeardownStep={handlePrevTeardownStep}
+        onNextTeardownStep={handleNextTeardownStep}
         collapsed={dockCollapsed}
         onToggleCollapsed={() => setDockCollapsed((prev) => !prev)}
       />

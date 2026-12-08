@@ -89,12 +89,29 @@ export function buildController(
           name: 'Ergonomic Top Faceplate',
           category: 'Exterior Shell',
           material: 'Matte ABS/Polycarbonate + Capacitive Touchpad',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Forms upper palm-rest contours, houses the capacitive touchpad and lightbar diffuser, and guides thumbsticks via POM anti-friction rings.',
+          workingPrinciple:
+            'Snap-fit polycarbonate clips interlock around a sculpted perimeter seam while low-friction POM gimbal collars prevent stick shaft galling.',
+          connectedTo:
+            'Mates flush onto the lower textured nylon housing and connects the touchpad module via an FFC flex cable to the main PCB.',
+          engineeringImportance:
+            'Provides palm ergonomic symmetry and seals internal Hall sensors against skin oils and dust.',
+          failureModes: [
+            'Broken snap-fit clips along handle horns during aggressive spudger prying',
+            'Cracked touchpad flex ribbon when lifting shell past 45°',
+          ],
+          technicalFacts: [
+            'Anti-friction POM rings wear far slower than painted ABS under circular stick sweeps',
+            'Lightbar diffuser guides side-firing RGB LEDs around the capacitive pad gap',
+          ],
+          teardownStepNote:
+            'Unclip the front decorative trim cover, remove hidden faceplate screws, and separate the upper shell carefully over the touchpad flex.',
           specs: [
-            { label: 'Polymer', value: 'ABS + 15% Glass Fiber' },
-            { label: 'Touchpad', value: '2-Point Capacitive' },
-            { label: 'Surface Finish', value: 'VDI-24 Fine Texture' },
+            { label: 'Polymer', value: 'ABS + 15% Glass Fiber', basis: 'Verified Standard' },
+            { label: 'Touchpad', value: '2-Point Capacitive', basis: 'Illustrative Representation' },
+            { label: 'Surface Finish', value: 'VDI-24 Micro-Texture', basis: 'Verified Standard' },
           ],
           isShell: true,
         },
@@ -210,12 +227,29 @@ export function buildController(
           name: 'Dual Hall-Effect Thumbsticks',
           category: 'Analog Input',
           material: 'TPE Overmold + Magnetic Hall Gimbals',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Tracks 360° dual-axis deflection contactlessly via neodymium magnets, dual X/Y Hall-effect sensors, L3/R3 tactile switches, and 12 gold solder pins.',
+          workingPrinciple:
+            'Pivoting the stick tilts diametric magnets past stationary X/Y Hall linear sensors, generating drift-free orthogonal voltage sine curves proportional to flux angle.',
+          connectedTo:
+            'Through-hole soldered via 12 gold pins directly onto the main controller PCB with L3/R3 vertical push click switches integrated on each frame.',
+          engineeringImportance:
+            'Eliminates wiper abrasion found in carbon-film potentiometers, permanently preventing progressive stick drift.',
+          failureModes: [
+            'Weakened torsion centering spring causing mechanical deadzone slop',
+            'Worn TPE thumbcap rubber grip peeling after heavy thumb torsion',
+          ],
+          technicalFacts: [
+            'Zero physical contact between magnet rotor and Hall IC enables >10M cycle durability',
+            '12-bit ADC quantization yields 4,096 distinct positional counts per axis',
+          ],
+          teardownStepNote:
+            'Pull the TPE mushroom caps straight off both gimbal shafts and inspect the dual orthogonal Hall sensors and soldered base pins.',
           specs: [
-            { label: 'Resolution', value: '12-Bit (4096 steps)' },
-            { label: 'Centering Spring', value: '0.65 N Linear Return' },
-            { label: 'Rated Life', value: '10M Full Cycles' },
+            { label: 'Resolution', value: '12-Bit (4,096 Steps)', basis: 'Verified Standard' },
+            { label: 'Centering Spring', value: '~0.65 N Linear Return', basis: 'Approximate Dimension' },
+            { label: 'Rated Life', value: '10M Full Cycles', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -300,12 +334,29 @@ export function buildController(
           name: 'Action Buttons, D-Pad & Membranes',
           category: 'Digital Input',
           material: 'Double-Shot Polycarbonate + Silicone Domes',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Transmits crisp 0.7 mm actuation through translucent elastomer conductive dome membranes onto gold interdigitated PCB contacts.',
+          workingPrinciple:
+            'Depressing a keyed action plunger collapses a buckled silicone dome wall, pressing its conductive carbon pill onto interlaced gold PCB traces.',
+          connectedTo:
+            'Aligned by guide ribs in the midframe and presses directly against gold carbon-pill pads on the main logic PCB.',
+          engineeringImportance:
+            'Provides crisp snap-ratio tactile hysteresis while cushioning millions of thumb impacts silently.',
+          failureModes: [
+            'Torn silicone dome skirt causing mushy non-returning buttons',
+            'Oxidized carbon pill dust increasing switch contact resistance',
+          ],
+          technicalFacts: [
+            'Double-shot molding injects two polymer colors so legends never rub off',
+            'Cross-shaped D-pad pivots on a central fulcrum ball to block accidental opposite-axis presses',
+          ],
+          teardownStepNote:
+            'Lift the silicone conductive rubber dome membranes, the L1/R1 bumpers, and the keyed ABXY + D-pad button clusters.',
           specs: [
-            { label: 'Actuation Force', value: '55 gf ± 10 gf' },
-            { label: 'Dome Material', value: 'Conductive Silicone' },
-            { label: 'Legend Molding', value: 'Double-Shot Insert' },
+            { label: 'Actuation Force', value: '~55 gf Tactile Peak', basis: 'Approximate Dimension' },
+            { label: 'Dome Material', value: 'Conductive Silicone', basis: 'Verified Standard' },
+            { label: 'Legend Molding', value: 'Double-Shot Polycarbonate', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -412,12 +463,29 @@ export function buildController(
           name: 'Controller Main Logic PCB',
           category: 'Electronics & Wireless',
           material: '4-Layer FR-4 + ENIG Gold Pads',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Processes 1,000 Hz USB-C/Bluetooth telemetry, 6-axis gyro sensing, audio DAC output, and 40 SMD power/filtering micro-components.',
+          workingPrinciple:
+            'An ARM MCU polls button matrices, Hall ADCs, and the MEMS 6-axis gyroscope every millisecond, packetizing HID reports over USB-C or 2.4 GHz Bluetooth.',
+          connectedTo:
+            'Screwed across 8 mounting points in the midframe and bridged via solderless spring contacts / ZIF ribbons to triggers, motors, and battery.',
+          engineeringImportance:
+            'Consolidates low-latency wireless RF, audio codec, haptic DSP, and battery charging into one balanced central plane.',
+          failureModes: [
+            'Sheared USB-C SMD pads from cable tug during wired play',
+            'Damaged charge IC (BQ-series) from non-compliant high-voltage fast chargers',
+          ],
+          technicalFacts: [
+            'MEMS IMU fuses 3-axis angular velocity and 3-axis gravity vectors for gyro aim',
+            'ENIG gold button contact fingers resist fretting corrosion over long idle storage',
+          ],
+          teardownStepNote:
+            'Unscrew the 8 PCB retention screws, release the trigger ZIF ribbons, and lift the 4-layer logic board free.',
           specs: [
-            { label: 'Polling Rate', value: '1,000 Hz Wired / BT' },
-            { label: 'Motion IMU', value: '6-Axis Accelerometer/Gyro' },
-            { label: 'Micro-Passives', value: '40× SMD + 8× Mount Screws' },
+            { label: 'Polling Rate', value: 'Up to 1,000 Hz USB-C', basis: 'Verified Standard' },
+            { label: 'Motion IMU', value: '6-Axis MEMS Gyro/Accel', basis: 'Verified Standard' },
+            { label: 'Micro-Passives', value: '40× SMD + 8× Mount Screws', basis: 'Illustrative Representation' },
           ],
           isShell: false,
         },
@@ -510,12 +578,29 @@ export function buildController(
           name: 'ERM Rumble & Trigger Actuators',
           category: 'Haptic Feedback',
           material: 'Steel DC Cans + Brass Weights + Worm Gears',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Combines asymmetric low/high-frequency grip rumble motors with motorized worm-gear adaptive trigger resistance assemblies.',
+          workingPrinciple:
+            'Spinning eccentric semicircular brass counterweights create centrifugal grip vibrations, while tiny worm-gear DC motors drive cams against L2/R2 trigger springs.',
+          connectedTo:
+            'Nested inside sculpted grip pockets and driven by dual H-bridge MOSFET drivers via soldered red/black leads and trigger flexes.',
+          engineeringImportance:
+            'Asymmetric left/right mass sizes allow independent low-frequency explosions (18 g) and crisp high-frequency textures (7 g).',
+          failureModes: [
+            'Broken stranded motor wire solder joints inside vibrating grip shells',
+            'Stripped polyacetal worm gear tooth on adaptive trigger block',
+          ],
+          technicalFacts: [
+            'Worm gearing locks trigger resistance position mechanically without burning continuous coil current',
+            'Encoder potentiometers track exact cam angle for variable recoil wall positions',
+          ],
+          teardownStepNote:
+            'Desolder or unclip the left/right haptic motor leads and lift both grip rumble cans plus the upper adaptive trigger gearboxes.',
           specs: [
-            { label: 'Left / Right Mass', value: '18.4 g / 7.2 g' },
-            { label: 'Trigger Actuators', value: '2× Micro Worm-Gear DC' },
-            { label: 'Drive Voltage', value: '3.6 V PWM' },
+            { label: 'Left / Right Mass', value: '~18.4 g / ~7.2 g Asymmetric', basis: 'Approximate Dimension' },
+            { label: 'Trigger Actuators', value: '2× Micro Worm-Gear DC', basis: 'Illustrative Representation' },
+            { label: 'Drive Rail', value: '3.6 V H-Bridge PWM', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -568,12 +653,29 @@ export function buildController(
           name: '1,560 mAh Li-Po Battery Pack',
           category: 'Power Module',
           material: 'Hard-Shell Polymer Cell + JST-PH Harness',
+          accuracyTag: 'Approximate Dimension',
           engineeringFunction:
             'Supplies up to 14 hours of wireless play and surge current to both grip motors and trigger gearboxes via a thermostatic 3-wire harness.',
+          workingPrinciple:
+            'Three-lead JST-PH wiring delivers +/- DC power alongside a 10 kΩ NTC thermistor signal that halts fast charging if cell temperature exceeds 45 °C.',
+          connectedTo:
+            'Rests in a molded midframe cradle above the PCB and plugs cleanly into a white 3-pin JST-PH PCB socket.',
+          engineeringImportance:
+            'Hard-shell plastic carrier prevents puncture damage from nearby motor vibrations and trigger linkage screws.',
+          failureModes: [
+            'Capacity fade (<50% runtime) after 500 full charge-discharge cycles',
+            'Swollen internal cell pushing apart lower grip seam',
+          ],
+          technicalFacts: [
+            'NTC thermistor third wire prevents thermal runaway when charging indoors',
+            'Modular JST plug makes battery replacement a tool-free 2-minute swap once open',
+          ],
+          teardownStepNote:
+            'Unplug the white 3-pin JST-PH battery connector vertically using plastic tweezers and lift out the encased Li-Po pack.',
           specs: [
-            { label: 'Capacity', value: '1,560 mAh / 5.7 Wh' },
-            { label: 'Runtime', value: '12–14 Hours' },
-            { label: 'Connector', value: '3-Pin JST-PH (NTC)' },
+            { label: 'Capacity', value: '~1,560 mAh / 5.7 Wh', basis: 'Approximate Dimension' },
+            { label: 'Runtime', value: '12–14 Hours Class', basis: 'Illustrative Representation' },
+            { label: 'Connector', value: '3-Pin JST-PH (NTC)', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -638,6 +740,36 @@ export function buildController(
       )
     );
 
+    // Underside external Torx case screws + recessed firmware reset pinhole + regulatory badge
+    const bottomBadge = new THREE.Mesh(
+      factory.trackDisposable(new THREE.PlaneGeometry(0.9, 0.36)),
+      factory.mattePlastic(0x0f172a, 0.48)
+    );
+    bottomBadge.rotation.x = Math.PI / 2;
+    bottomBadge.position.set(0, -0.115, 0.04);
+    group.add(bottomBadge);
+
+    const resetHole = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 12)),
+      factory.metal(0x94a3b8, 0.25, 0.9)
+    );
+    resetHole.position.set(0.32, -0.115, -0.22);
+    group.add(resetHole);
+
+    const rearScrews: InstanceTransform[] = [
+      { x: -1.42, y: -0.115, z: -0.92 },
+      { x: 1.42, y: -0.115, z: -0.92 },
+      { x: -1.32, y: -0.115, z: 0.72 },
+      { x: 1.32, y: -0.115, z: 0.72 },
+    ];
+    group.add(
+      buildInstancedMesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.025, 0.025, 0.014, 6)),
+        factory.metal(0xcbd5e1, 0.22, 0.95),
+        rearScrews
+      )
+    );
+
     parts.push(
       finalizePart(
         {
@@ -646,12 +778,29 @@ export function buildController(
           name: 'Textured Lower Chassis & Triggers',
           category: 'Structural Enclosure',
           material: 'Micro-Textured Nylon + Brass Inserts',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
-            'Anchors the haptic motors, supports the battery cradle via 12 brass heat-set threaded bosses, and pivots the L2/R2 analog triggers.',
+            'Anchors the haptic motors, houses the rear firmware reset pinhole and Torx fasteners, and pivots the L2/R2 analog triggers.',
+          workingPrinciple:
+            'Threaded brass heat-set inserts absorb repeated assembly torque without stripping thermoplastic bosses while hinged triggers pivot smoothly over Hall magnets.',
+          connectedTo:
+            'Fastens upward into the faceplate and supports both grip rumble motors, battery tray, and L2/R2 return springs.',
+          engineeringImportance:
+            'Micro-textured grip contours prevent hand slip under high tension while rear reset access allows hardware MCU recovery.',
+          failureModes: [
+            'Snapped L2/R2 hinge axle pin from controller drop onto trigger corners',
+            'Fatigued torsion return spring losing crisp trigger rebound',
+          ],
+          technicalFacts: [
+            'Micro-dot surface molding increases dry palm friction without sticky rubber coatings',
+            'Heat-set brass bosses withstand 4× higher clamp torque than self-tapping plastic screws',
+          ],
+          teardownStepNote:
+            'Rotate to Bottom View to inspect the rear reset pinhole, regulatory plate, and 4 Torx shell screws holding the lower housing.',
           specs: [
-            { label: 'Grip Pattern', value: 'Laser-Etched Micro-Dot' },
-            { label: 'Trigger Travel', value: '8.5 mm Linear' },
-            { label: 'Mounting Bosses', value: '12× Brass Heat-Set' },
+            { label: 'Grip Pattern', value: 'Laser-Etched Micro-Dot', basis: 'Verified Standard' },
+            { label: 'Trigger Travel', value: '~8.5 mm Linear Hall', basis: 'Approximate Dimension' },
+            { label: 'Mounting Bosses', value: '12× Brass Heat-Set', basis: 'Illustrative Representation' },
           ],
           isShell: true,
         },
@@ -670,6 +819,13 @@ export function buildController(
     id: 'controller',
     name: 'Gaming Controller',
     subtitle: 'Dual-Haptic Ergonomic Architecture',
+    classification: {
+      modelClass: 'Wireless Haptic Gamepad Assembly',
+      representationNotice: 'Illustrative engineering cutaway combining Hall-effect gimbals and adaptive triggers',
+      approximateDimensions: 'Chassis ~160 × 106 × 66 mm',
+      verifiedStandards: 'Hall-Effect Analog Sensing · USB-C 1 kHz HID · JST-PH 3-Pin NTC Battery',
+      illustrativeNote: 'Internal trigger gearbox and SMD passives represent standard topology',
+    },
     root,
     parts,
     defaultCameraPosition: new THREE.Vector3(2.8, 3.85, 4.15),

@@ -448,3 +448,147 @@ export function createSiliconDieTexture(
 
   return makeTexture(canvas, anisotropy, true);
 }
+
+export function createTouchDigitizerTexture(anisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(512, 1024);
+  ctx.clearRect(0, 0, 512, 1024);
+
+  // Subtle translucent ITO capacitive diamond sensor grid
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+  ctx.lineWidth = 1;
+  const step = 32;
+  for (let y = -512; y < 1536; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y + 512);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(512, y);
+    ctx.lineTo(0, y + 512);
+    ctx.stroke();
+  }
+
+  // Gold edge routing bus lines along bezel perimeter
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.52)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(12, 12, 488, 1000);
+
+  return makeTexture(canvas, anisotropy, true);
+}
+
+export function createLaptopDisplayTexture(anisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(1024, 640);
+  const bg = ctx.createLinearGradient(0, 0, 1024, 640);
+  bg.addColorStop(0, '#070b14');
+  bg.addColorStop(0.55, '#0f172a');
+  bg.addColorStop(1, '#08101c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 640);
+
+  // Subtle CAD viewport grid
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+  ctx.lineWidth = 1;
+  for (let x = 32; x < 1024; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 640);
+    ctx.stroke();
+  }
+  for (let y = 32; y < 640; y += 32) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(1024, y);
+    ctx.stroke();
+  }
+
+  // Top studio title bar
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.fillRect(0, 0, 1024, 42);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px sans-serif';
+  ctx.fillText('16.0" Mini-LED · 3456 × 2234 · 120 Hz ProMotion', 28, 27);
+
+  // Center thermal/CAD calibration rings
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(512, 330, 145, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(512, 330, 195, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // P3 color gamut bars
+  const colors = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#f87171'];
+  colors.forEach((c, idx) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(362 + idx * 62, 540, 52, 10);
+  });
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '500 16px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('1,600 NITS PEAK · 100% DCI-P3 · 10-BIT PANEL', 512, 585);
+
+  return makeTexture(canvas, anisotropy, true);
+}
+
+export function createBottomPlateTexture(
+  anisotropy: number,
+  modelCode: string,
+  ratingLine: string
+): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(1024, 640);
+  ctx.fillStyle = '#1b2230';
+  ctx.fillRect(0, 0, 1024, 640);
+
+  // Subtle brushed aluminum grain + perimeter AO darkening
+  const ao = ctx.createRadialGradient(512, 320, 160, 512, 320, 620);
+  ao.addColorStop(0, 'rgba(255,255,255,0.03)');
+  ao.addColorStop(1, 'rgba(0,0,0,0.34)');
+  ctx.fillStyle = ao;
+  ctx.fillRect(0, 0, 1024, 640);
+
+  // Dual cooling intake vent louvers
+  ctx.fillStyle = '#090d14';
+  for (let col = 0; col < 18; col++) {
+    ctx.fillRect(150 + col * 16, 110, 8, 88);
+    ctx.fillRect(590 + col * 16, 110, 8, 88);
+  }
+
+  // Laser-etched regulatory markings & serial plate
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(360, 440, 304, 115);
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
+  ctx.font = '600 18px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(modelCode, 512, 478);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.62)';
+  ctx.font = '500 15px monospace';
+  ctx.fillText(ratingLine, 512, 508);
+  ctx.fillText('CE  ·  FCC  ·  RoHS COMPLIANT', 512, 536);
+
+  return makeTexture(canvas, anisotropy, true);
+}
+
+export function createBrushedRoughnessMap(anisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(256, 256);
+  ctx.fillStyle = '#787878';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 2) {
+    const v = 104 + ((y * 37) % 44);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, 256, 1);
+  }
+  const tex = makeTexture(canvas, anisotropy, false);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+

@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Camera, Cpu, Gamepad2, Keyboard, Plane, Smartphone, Watch } from 'lucide-react';
+import {
+  ArrowRight,
+  Camera,
+  Cpu,
+  Gamepad2,
+  Keyboard,
+  Laptop,
+  Plane,
+  Smartphone,
+  Watch,
+} from 'lucide-react';
 import { generateAllThumbnails, getCachedThumbnails } from '../three/thumbnailRenderer';
 import type { DeviceId } from '../types/teardown';
 
@@ -19,12 +29,23 @@ export const CATALOG_DEVICES: CatalogDeviceCard[] = [
     id: 'smartphone',
     name: 'Modern Smartphone',
     category: 'Mobile Compute',
-    layersCount: 8,
-    microPartsLabel: '160+ Micro-Parts',
+    layersCount: 17,
+    microPartsLabel: '180+ Micro-Parts',
     summary:
-      'Dual-stacked 3nm logic board, copper vapor chamber, periscope telephoto camera, Taptic LRA, and MagSafe titanium chassis.',
-    highlights: 'Cover Glass · LTPO OLED · Vapor Chamber · 10-Layer PCB · USB-C & LRA',
+      'Ceramic cover glass, capacitive ITO digitizer, LTPO OLED, dual-SIM tray, vapor chamber, EMI brackets, 3nm SoC, RAM/UFS, USB-C, LRA, speakers & antennas.',
+    highlights: '17 Individual Internals · 3nm SoC · Triple Periscope · Titanium Frame',
     icon: Smartphone,
+  },
+  {
+    id: 'laptop',
+    name: 'Workstation Laptop',
+    category: 'Mobile Workstation',
+    layersCount: 16,
+    microPartsLabel: '170+ Micro-Parts',
+    summary:
+      'Anodized QHD+ display lid, CNC torque hinges, scissor-switch keyboard, haptic trackpad, CPU + discrete GPU, dual DDR5, NVMe SSD, heatpipes, fans & 99.9 Wh battery.',
+    highlights: '16 Individual Internals · CPU + dGPU · Dual Fans & Heatpipes · Thunderbolt 4',
+    icon: Laptop,
   },
   {
     id: 'watch',
@@ -33,8 +54,8 @@ export const CATALOG_DEVICES: CatalogDeviceCard[] = [
     layersCount: 7,
     microPartsLabel: '130+ Micro-Parts',
     summary:
-      'Calibre 324 automatic movement with free-sprung balance wheel, Swiss lever pallet fork, ruby bearings, and 22K gold winding rotor.',
-    highlights: 'Sapphire Bezel · Guilloché Dial · Escapement · Gear Train · 22K Rotor',
+      'Calibre 324 automatic movement with free-sprung balance wheel, Swiss lever pallet fork, ruby bearings, 22K gold rotor, and sapphire exhibition back.',
+    highlights: 'Sapphire Bezel · Guilloché Dial · Live Escapement · Gear Train · 22K Rotor',
     icon: Watch,
   },
   {
@@ -44,7 +65,7 @@ export const CATALOG_DEVICES: CatalogDeviceCard[] = [
     layersCount: 5,
     microPartsLabel: '150+ Micro-Parts',
     summary:
-      'Triple-axial fan shroud, 42-fin copper heatpipe stack, 16-phase VRM PCB with 12 GDDR6X chips, and exposed 4nm silicon die.',
+      'Triple-axial fan shroud, 42-fin copper heatpipe stack, 16-phase VRM PCB with 12 GDDR6X chips, exposed 4nm silicon die, and rear spring X-clamp.',
     highlights: 'Triple Fans · 6 Heatpipes · 16-Phase VRM · 4nm Silicon Die · Backplate',
     icon: Cpu,
   },
@@ -55,8 +76,8 @@ export const CATALOG_DEVICES: CatalogDeviceCard[] = [
     layersCount: 6,
     microPartsLabel: '110+ Micro-Parts',
     summary:
-      '50mm f/1.2 multi-element prime lens with 9-blade iris, 5-axis copper IBIS full-frame CMOS sensor, and magnesium unibody.',
-    highlights: '50mm Prime Lens · OLED EVF · 5-Axis IBIS · Dual ASICs · Magnesium Body',
+      '50mm f/1.2 multi-element prime lens with 9-blade iris, 5-axis copper IBIS full-frame CMOS sensor, dual ASICs, and AZ91D magnesium unibody with 1/4"-20 base.',
+    highlights: '50mm Prime Lens · OLED EVF · 5-Axis IBIS · Dual ASICs · Tripod Unibody',
     icon: Camera,
   },
   {
@@ -66,8 +87,8 @@ export const CATALOG_DEVICES: CatalogDeviceCard[] = [
     layersCount: 7,
     microPartsLabel: '140+ Micro-Parts',
     summary:
-      '2306 brushless outrunner motors with 48 copper stator coils, 55A ESC stack, ceramic GNSS patch, and 3-axis 4K stabilized gimbal.',
-    highlights: 'Tri-Blade Props · Carbon Canopy · 48-Pole Motors · 4-in-1 ESC · Gimbal',
+      '2306 brushless outrunner motors with 48 copper stator coils, 55A ESC stack, GNSS canopy, underside optical-flow TOF VPS, and 3-axis 4K gimbal.',
+    highlights: 'Tri-Blade Props · Carbon Canopy · 48-Pole Motors · Belly TOF · 4K Gimbal',
     icon: Plane,
   },
   {
@@ -77,7 +98,7 @@ export const CATALOG_DEVICES: CatalogDeviceCard[] = [
     layersCount: 7,
     microPartsLabel: '100+ Micro-Parts',
     summary:
-      'Contactless Hall-effect thumbsticks, silicone conductive domes, adaptive worm-gear trigger actuators, and dual ERM rumble motors.',
+      'Contactless Hall-effect thumbsticks, silicone conductive domes, adaptive worm-gear trigger actuators, dual ERM motors, and rear reset housing.',
     highlights: 'Faceplate · Hall Thumbsticks · Tactile Domes · Main PCB · ERM Haptics',
     icon: Gamepad2,
   },
@@ -88,7 +109,7 @@ export const CATALOG_DEVICES: CatalogDeviceCard[] = [
     layersCount: 6,
     microPartsLabel: '280+ Micro-Parts',
     summary:
-      '65% gasket-mounted CNC aluminum chassis with 67 PBT keycaps, 67 tactile switches, brass plate, Poron foam, and QMK RGB PCB.',
+      '65% gasket-mounted CNC aluminum chassis with 67 PBT keycaps, 67 tactile switches, C260 brass plate, Poron foam, QMK RGB PCB, and brass sole weight.',
     highlights: '67 PBT Keycaps · 67 Tactile Switches · Brass Plate · RGB PCB · Brass Weight',
     icon: Keyboard,
   },
@@ -112,7 +133,6 @@ export function DeviceCatalog({ onSelectDevice }: DeviceCatalogProps) {
 
   return (
     <div className="h-screen w-full overflow-y-auto bg-[#0b0e14] text-slate-100">
-      {/* Subtle architectural workshop grid backdrop */}
       <div
         className="fixed inset-0 pointer-events-none opacity-30"
         style={{
@@ -122,18 +142,17 @@ export function DeviceCatalog({ onSelectDevice }: DeviceCatalogProps) {
         }}
       />
 
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-8 px-6 sm:px-10 py-4 bg-[#0b0e14]/95 border-b border-white/10">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-6 px-6 sm:px-10 py-4 bg-[#0b0e14]/95 border-b border-white/10">
         <div className="font-display text-lg font-semibold tracking-tight text-slate-50 whitespace-nowrap shrink-0">
           Teardown Lab
         </div>
 
-        <nav className="hidden md:flex items-center gap-6 text-sm text-slate-400">
-          <span className="whitespace-nowrap">7 Hardware Systems</span>
+        <nav className="hidden md:flex items-center gap-5 text-sm text-slate-400">
+          <span className="whitespace-nowrap">8 Hardware Systems</span>
           <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap">Interactive 3D Disassembly</span>
+          <span className="whitespace-nowrap">Full 360° &amp; Underside Inspection</span>
           <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap">X-Ray &amp; 360° Isolation</span>
+          <span className="whitespace-nowrap">Step-by-Step Teardown</span>
         </nav>
 
         <button
@@ -145,18 +164,16 @@ export function DeviceCatalog({ onSelectDevice }: DeviceCatalogProps) {
         </button>
       </header>
 
-      {/* Main Catalog Container */}
       <main className="relative z-10 max-w-7xl mx-auto px-6 sm:px-10 pt-10 pb-16">
         <div className="max-w-3xl mb-10">
           <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-slate-50 leading-tight text-balance mb-3">
-            Select a device to inspect every internal layer in 3D
+            Select a device to inspect every internal layer in 360° 3D
           </h1>
           <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-            Choose any precision hardware assembly below to enter the interactive 3D studio. Dismantle individual sub-assemblies, scrub exploded layers, toggle X-Ray shells, and isolate micro-components in 360 degrees.
+            Explore eight interactive engineering teardowns from top to bottom. Orbit beneath any chassis, run guided step-by-step disassembly, isolate individual parts in 360 degrees, or study component engineering dossiers.
           </p>
         </div>
 
-        {/* 7-Device Interactive Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {CATALOG_DEVICES.map((device) => {
             const Icon = device.icon;
@@ -169,7 +186,6 @@ export function DeviceCatalog({ onSelectDevice }: DeviceCatalogProps) {
                 onClick={() => onSelectDevice(device.id)}
                 className="group text-left bg-[#121620] border border-white/10 hover:border-sky-400/50 rounded-xl overflow-hidden transition-colors flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
-                {/* 3D Preview Viewport */}
                 <div className="relative w-full aspect-[16/10] bg-[#0d1119] border-b border-white/10 overflow-hidden flex items-center justify-center">
                   {thumb ? (
                     <img
@@ -185,13 +201,12 @@ export function DeviceCatalog({ onSelectDevice }: DeviceCatalogProps) {
                   )}
                 </div>
 
-                {/* Card Copy */}
                 <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 text-xs text-slate-400 mb-1.5">
                       <span>{device.category}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono-tabular">{device.layersCount} Layers</span>
+                      <span className="font-mono-tabular">{device.layersCount} Parts</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-tabular">{device.microPartsLabel}</span>
                     </div>

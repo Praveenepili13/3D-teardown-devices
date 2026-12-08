@@ -139,12 +139,30 @@ export function buildCamera(
           name: '50mm f/1.2 Multi-Element Prime Lens',
           category: 'Precision Optics',
           material: 'Fluorite/ED Glass + 9-Blade Iris + Bayonet',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Focuses light through three low-dispersion glass elements and a 9-blade electromagnetic aperture diaphragm coupled via 8 gold bayonet pins.',
+          workingPrinciple:
+            'Floating optical groups shift axially via Nano ultrasonic piezoelectric linear actuators for silent autofocus while stepped iris blades control depth of field.',
+          connectedTo:
+            'Locks rotationally into the stainless camera body throat flange via a quarter-turn bayonet lug and bridges camera power/serial commands over 8 gold pogo pins.',
+          engineeringImportance:
+            'Low-dispersion fluorite and aspherical elements eliminate chromatic aberration and coma wide open at f/1.2.',
+          failureModes: [
+            'Internal fungal haze growth on cemented glass elements in humid climates',
+            'Grinding aperture ribbon flex after heavy lens barrel impact',
+            'Oxidized bayonet gold communication pins triggering Lens Error',
+          ],
+          technicalFacts: [
+            'Odd-numbered 9 curved aperture blades keep out-of-focus specular bokeh highlights circular',
+            'Fluorite glass exhibits anomalous partial dispersion to focus RGB wavelengths onto one plane',
+          ],
+          teardownStepNote:
+            'Depress the lens release lock pin and twist the 50mm f/1.2 prime lens counter-clockwise off the stainless bayonet mount.',
           specs: [
-            { label: 'Focal / Aperture', value: '50 mm f/1.2' },
-            { label: 'Iris Diaphragm', value: '9 Curved Blades' },
-            { label: 'Focus Drive', value: 'Dual Nano USM Ring' },
+            { label: 'Focal / Aperture', value: '50 mm f/1.2 Fast Prime', basis: 'Illustrative Representation' },
+            { label: 'Iris Diaphragm', value: '9 Curved Aperture Blades', basis: 'Verified Standard' },
+            { label: 'Bayonet Bus', value: '8× Gold Spring Pogo Pins', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -223,12 +241,29 @@ export function buildCamera(
           name: 'Top Control Deck & 5.76M-Dot EVF',
           category: 'Controls & Viewfinder',
           material: 'Magnesium Alloy + 120 Hz OLED EVF',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Houses the high-magnification OLED electronic viewfinder, 5-pin ISO hot-shoe mount, knurled exposure dials, and two-stage shutter release.',
+          workingPrinciple:
+            'A real-time live sensor stream renders onto a micro-OLED eyepiece magnified through diopter optics while capacitive/detented rotary dials adjust shutter/ISO.',
+          connectedTo:
+            'Bolted downward onto the AZ91D magnesium unibody with silicone weather gaskets and wired via top-plate FFC ribbons to the image mainboard.',
+          engineeringImportance:
+            'Ergonomic top-deck dial clustering allows eye-level exposure adjustments without lowering the viewfinder.',
+          failureModes: [
+            'Two-stage shutter switch contact bounce failing half-press autofocus',
+            'Bent hot-shoe flash trigger rails from heavy external speedlight torque',
+          ],
+          technicalFacts: [
+            '5.76-million-dot OLED microdisplay achieves sub-5ms viewfinder refresh latency at 120 Hz',
+            'ISO 518 hot-shoe mixes standard center X-sync pin with digital multi-interface audio/TTL pins',
+          ],
+          teardownStepNote:
+            'Unfasten the perimeter screws beneath the grip rubber and hot-shoe cover, unplug the EVF ribbon, and lift the top deck off.',
           specs: [
-            { label: 'Viewfinder', value: '5.76M-Dot OLED (120 fps)' },
-            { label: 'Hot-Shoe', value: 'Multi-Interface 5-Pin' },
-            { label: 'Shutter Rating', value: '500,000 Actuations' },
+            { label: 'Viewfinder', value: '5.76M-Dot OLED (120 fps)', basis: 'Illustrative Representation' },
+            { label: 'Hot-Shoe', value: 'ISO 518 Multi-Interface', basis: 'Verified Standard' },
+            { label: 'Shutter Button', value: '2-Stage Half/Full Tactile', basis: 'Verified Standard' },
           ],
           isShell: true,
         },
@@ -293,12 +328,29 @@ export function buildCamera(
           name: '45MP Full-Frame CMOS & 5-Axis IBIS',
           category: 'Image Capture',
           material: 'Back-Illuminated Silicon + Copper VCM Stage',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
             'Captures 14-bit RAW light across a 36×24 mm BSI sensor suspended on ceramic ball bearings and stabilized by 4 electromagnetic voice coils.',
+          workingPrinciple:
+            'Back-side illumination routes copper pixel wiring behind the photodiode wells so photons hit without obstruction, while Hall sensors & VCM coils counter hand shake on 5 axes.',
+          connectedTo:
+            'High-speed shielded ribbon links the floating CMOS carrier directly to the dual-ASIC image processor board while three tripod springs align flange focal distance.',
+          engineeringImportance:
+            'Up to 8 stops of in-body image stabilization allow sharp handheld low-light exposures without heavy tripods.',
+          failureModes: [
+            'Permanent IR-cut filter scratch from improper dry swab sensor cleaning',
+            'Dust jam or coil ribbon fatigue locking the floating IBIS carriage off-center',
+          ],
+          technicalFacts: [
+            'Full-frame 36 × 24 mm silicon die matches classic 35 mm Leica film gate geometry',
+            'Three factory-shimmed calibration screws set flange focal distance accurate to micrometers',
+          ],
+          teardownStepNote:
+            'Mark exact thread turns on the three IBIS calibration springs, unclip the sensor data flexes, and lift the CMOS/IBIS carriage.',
           specs: [
-            { label: 'Sensor Format', value: '36 × 24 mm BSI CMOS' },
-            { label: 'Stabilization', value: '5-Axis (8.0 Stops)' },
-            { label: 'Dynamic Range', value: '14.8 Stops @ ISO 100' },
+            { label: 'Sensor Format', value: '36 × 24 mm Full-Frame BSI', basis: 'Verified Standard' },
+            { label: 'Stabilization', value: '5-Axis Copper VCM IBIS', basis: 'Verified Standard' },
+            { label: 'Optical Filter', value: 'UV/IR-Cut Low-Pass Glass', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -369,12 +421,29 @@ export function buildCamera(
           name: 'Dual-ASIC Image Engine & Card Bus',
           category: 'Signal Processing',
           material: '10-Layer HDI PCB + Stainless Card Cages',
+          accuracyTag: 'Illustrative Representation',
           engineeringFunction:
             'Processes 30 fps 45MP RAW bursts and 8K oversampled video via dual image ASICs, high-bandwidth DRAM, and dual CFexpress Type-B slots.',
+          workingPrinciple:
+            'Multi-channel 14-bit A/D sensor streams buffer through gigabyte DDR RAM into dual hardware ISPs performing demosaicing, AI subject tracking, and ProRes/RAW encoding.',
+          connectedTo:
+            'Receives high-speed LVDS sensor cables, power regulation from battery rails, and connects externally via USB-C 10Gbps, HDMI-A, and dual card slots.',
+          engineeringImportance:
+            'Continuous 8K readout generates ~8 W thermally, requiring conductive magnesium standoffs and copper foil to dump heat safely into the body.',
+          failureModes: [
+            'Bent CFexpress header pin inside card slot if inserted backwards',
+            'Damaged full-size HDMI ESD protection diodes from hot-plugging studio monitors',
+          ],
+          technicalFacts: [
+            'CFexpress Type-B runs over dual-lane PCIe 3.0 NVMe for >1,700 MB/s sustained RAW offload',
+            'Thermal pads under both image ASICs bridge directly onto the magnesium chassis midframe',
+          ],
+          teardownStepNote:
+            'Release all perimeter FFC flex locks, unbolt the board screws, and extract the dual-ASIC image processor PCB.',
           specs: [
-            { label: 'Burst Speed', value: '30 fps Electronic RAW' },
-            { label: 'Storage Bus', value: 'Dual CFexpress Type-B' },
-            { label: 'I/O', value: 'USB-C 10Gbps + HDMI-A' },
+            { label: 'Burst Buffer', value: 'Dual ISP ASIC + LPDDR', basis: 'Illustrative Representation' },
+            { label: 'Storage Bus', value: 'Dual CFexpress Type-B (PCIe)', basis: 'Verified Standard' },
+            { label: 'External I/O', value: 'USB-C 10Gbps + HDMI Type-A', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -418,12 +487,29 @@ export function buildCamera(
           name: '2,280 mAh Dual-Cell Camera Battery',
           category: 'Power Module',
           material: 'Polycarbonate Shell + Twin 18500 Cells',
+          accuracyTag: 'Approximate Dimension',
           engineeringFunction:
             'Powers the sensor, IBIS voice coils, dual ASICs, and lens USM actuators with real-time remaining-capacity chip telemetry.',
+          workingPrinciple:
+            'Twin series-connected cylindrical lithium cells supply 7.2 V nominal voltage, preventing voltage sag when ultrasonic lens focus motors draw peak inrush current.',
+          connectedTo:
+            'Slides into the vertical handgrip battery compartment and engages 4 gold spring leaf contacts wired to the main power regulator board.',
+          engineeringImportance:
+            'Hard-cased dual-cell geometry acts structurally within the right-hand grip while supporting in-camera USB-PD charging.',
+          failureModes: [
+            'Battery grip latch wear allowing spring-loaded battery ejection during shutter vibration',
+            'Capacity drop in sub-freezing alpine shooting due to elevated electrolyte resistance',
+          ],
+          technicalFacts: [
+            '7.2 V dual-cell pack delivers double the power per amp compared to single-cell smartphone batteries',
+            'Four recessed terminal slots protect positive/negative tabs against accidental pocket key shorts',
+          ],
+          teardownStepNote:
+            'Flip open the underside battery hatch, release the spring retention tab, and slide the dual-cell battery downward out of the grip.',
           specs: [
-            { label: 'Capacity', value: '2,280 mAh / 16.4 Wh' },
-            { label: 'Nominal Voltage', value: '7.2 V DC' },
-            { label: 'CIPA Shot Life', value: '620 Shots / Charge' },
+            { label: 'Capacity', value: '~2,280 mAh / 16.4 Wh', basis: 'Approximate Dimension' },
+            { label: 'Nominal Voltage', value: '7.2 V Dual-Cell (2S1P)', basis: 'Verified Standard' },
+            { label: 'Safety Protocol', value: 'Embedded Auth + NTC Chip', basis: 'Verified Standard' },
           ],
           isShell: false,
         },
@@ -481,6 +567,29 @@ export function buildCamera(
       )
     );
 
+    // Underside stainless 1/4"-20 UNC tripod mount socket + dark thread bore + battery latch plate
+    const tripodPlate = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.18, 0.18, 0.024, 24)),
+      factory.metal(0xcbd5e1, 0.22, 0.96)
+    );
+    tripodPlate.position.set(-0.22, -0.692, 0.02);
+    group.add(tripodPlate);
+
+    const tripodBore = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.068, 0.068, 0.028, 16)),
+      factory.mattePlastic(0x020617, 0.2)
+    );
+    tripodBore.position.set(-0.22, -0.695, 0.02);
+    group.add(tripodBore);
+
+    const batteryDoor = new THREE.Mesh(
+      createRoundedRectPlate(0.46, 0.34, 0.024, 0.03, 0.004, 0.004),
+      factory.mattePlastic(0x0f172a, 0.42)
+    );
+    batteryDoor.rotation.x = Math.PI / 2;
+    batteryDoor.position.set(0.92, -0.692, 0.08);
+    group.add(batteryDoor);
+
     parts.push(
       finalizePart(
         {
@@ -489,12 +598,30 @@ export function buildCamera(
           name: 'Magnesium Unibody & Articulating LCD',
           category: 'Structural Chassis',
           material: 'Thixomolded AZ91D Magnesium + Vulcanite',
+          accuracyTag: 'Verified Standard',
           engineeringFunction:
-            'Forms a weather-sealed monocoque chassis with elastomer handgrip, 1/4"-20 stainless tripod socket, and rear vari-angle touchscreen.',
+            'Forms a weather-sealed monocoque chassis with elastomer handgrip, underside 1/4"-20 stainless tripod socket, battery door, and vari-angle touchscreen.',
+          workingPrinciple:
+            'Thixomolded magnesium shells provide steel-like rigidity at one-third the weight while anchoring a high-torque stainless 1/4"-20 UNC tripod boss aligned coaxially with the optical lens axis.',
+          connectedTo:
+            'Supports the front lens throat flange, IBIS chassis frame, rear articulated touchscreen hinge, and lower battery hatch.',
+          engineeringImportance:
+            'High stiffness-to-weight prevents heavy telephoto lenses from flexing the flange mount away from the sensor plane.',
+          failureModes: [
+            'Stripped tripod baseplate threads from over-tightened quick-release plates',
+            'Peeling textured vulcanite thumb/palm rubber in hot humid environments',
+            'Torn rear LCD vari-angle hinge flex after thousands of vlogging flips',
+          ],
+          technicalFacts: [
+            '1/4"-20 UNC (ISO 1222) tripod threading has been the universal optical standard for over a century',
+            'AZ91D magnesium offers high electromagnetic shielding alongside excellent thermal dissipation',
+          ],
+          teardownStepNote:
+            'Rotate to Bottom View to inspect the optical-axis 1/4"-20 stainless tripod socket, battery door hatch, and bottom unibody screws.',
           specs: [
-            { label: 'Chassis Alloy', value: 'AZ91D Magnesium' },
-            { label: 'Rear Display', value: '3.2" 2.1M-Dot Touch' },
-            { label: 'Weather Sealing', value: '68 Gasket Points' },
+            { label: 'Chassis Alloy', value: 'AZ91D Magnesium Unibody', basis: 'Verified Standard' },
+            { label: 'Tripod Mount', value: '1/4"-20 UNC ISO 1222', basis: 'Verified Standard' },
+            { label: 'Rear Display', value: '3.2" Articulating LCD', basis: 'Approximate Dimension' },
           ],
           isShell: true,
         },
@@ -513,6 +640,13 @@ export function buildCamera(
     id: 'camera',
     name: 'Mirrorless Camera',
     subtitle: 'Full-Frame Optical & IBIS System',
+    classification: {
+      modelClass: 'Full-Frame Mirrorless Interchangeable-Lens Camera',
+      representationNotice: 'Illustrative optical & IBIS cutaway modeled with real full-frame geometry',
+      approximateDimensions: 'Body ~138 × 98 × 84 mm (excl. 50mm lens)',
+      verifiedStandards: '36×24 mm Full-Frame CMOS · ISO 518 Hot-Shoe · ISO 1222 1/4"-20 Tripod · CFexpress-B',
+      illustrativeNote: 'Internal ASIC chip layout and 3-element prime barrel simplify multi-group optics',
+    },
     root,
     parts,
     defaultCameraPosition: new THREE.Vector3(3.35, 3.25, 4.45),
