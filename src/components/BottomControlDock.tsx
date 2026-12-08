@@ -180,6 +180,19 @@ export function BottomControlDock({
 
             <button
               type="button"
+              onClick={() => onExplodeChange(0.5)}
+              title="50% Mid-Exploded Split View"
+              className={`px-2 py-1.5 rounded-lg text-xs font-mono-tabular font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                Math.abs(explodeValue - 0.5) < 0.04
+                  ? 'bg-sky-500/20 text-sky-300 border-sky-400/40'
+                  : 'bg-[#1a202e] text-slate-300 hover:bg-[#232b3d] border-white/10'
+              }`}
+            >
+              50%
+            </button>
+
+            <button
+              type="button"
               onClick={onExplodeAll}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#1a202e] text-slate-200 hover:bg-[#232b3d] border border-white/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >

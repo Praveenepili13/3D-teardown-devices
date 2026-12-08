@@ -3,10 +3,16 @@ import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
   createRoundedRectPlate,
+  createRoundedRectShape,
+  createSpiralSpringGeometry,
   type InstanceTransform,
 } from '../geometryHelpers';
 import { createMaterialFactory, finalizePart } from '../materials';
-import { createBatteryLabelTexture, createPcbTexture } from '../textures';
+import {
+  createBatteryLabelTexture,
+  createPcbTexture,
+  createSiliconDieTexture,
+} from '../textures';
 
 interface KeySlot {
   x: number;
@@ -15,34 +21,32 @@ interface KeySlot {
   isAccent: boolean;
 }
 
-function generate65PercentLayout(): KeySlot[] {
+function generateLayout(): KeySlot[] {
   const slots: KeySlot[] = [];
-  const pitch = 0.255;
+  const pitch = 0.235;
   const rows = [
-    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.0, 1],
     [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 1],
     [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25, 1],
     [2.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.75, 1, 1],
-    [1.25, 1.25, 1.25, 6.25, 1, 1, 1, 1, 1],
+    [1.25, 1.25, 1.25, 6.25, 1, 1, 1, 1, 1, 1],
   ];
-
-  const totalUnits = 16;
-  const startX = -((totalUnits * pitch) / 2);
-  const startZ = -((rows.length - 1) * pitch) / 2;
+  const startX = -((16 * pitch) / 2);
+  const startZ = -0.48;
 
   for (let r = 0; r < rows.length; r++) {
-    let cursorUnits = 0;
+    let cursor = 0;
     const row = rows[r];
     for (let c = 0; c < row.length; c++) {
-      const u = row[c];
-      const cx = startX + (cursorUnits + u / 2) * pitch;
+      const units = row[c];
+      const cx = startX + (cursor + units / 2) * pitch;
       const cz = startZ + r * pitch;
       const isAccent =
         (r === 0 && c === 0) ||
-        (r === 2 && c === 12) ||
+        (r === 2 && c === row.length - 2) ||
         (r === 4 && c === 3);
-      slots.push({ x: cx, z: cz, w: u * pitch - 0.028, isAccent });
-      cursorUnits += u;
+      slots.push({ x: cx, z: cz, w: units * pitch - 0.024, isAccent });
+      cursor += units;
     }
   }
   return slots;
@@ -54,479 +58,129 @@ export function buildKeyboard(
 ): BuiltDevice {
   const factory = createMaterialFactory(isSoftwareGl, maxAnisotropy);
   const root = new THREE.Group();
-  root.position.set(0, 1.98, 0);
+  root.position.set(0, 1.85, 0);
+  root.rotation.x = 0.14;
 
   const parts: BuiltPart[] = [];
-  const layout = generate65PercentLayout();
-  const CASE_W = 4.35;
-  const CASE_D = 1.55;
+  const layout = generateLayout();
+  const W = 4.15;
+  const D = 1.52;
 
-  // 1. 67 Sculpted Dual-Tone PBT Keycaps + CNC Rotary Encoder Knob
+  // 1. Top Case (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.34, 0);
+    group.position.set(0, 0.24, 0);
 
-    const baseCaps: InstanceTransform[] = [];
-    const accentCaps: InstanceTransform[] = [];
+    const outer = createRoundedRectShape(W, D, 0.09);
+    const cutout = createRoundedRectShape(W - 0.3, D - 0.28, 0.03);
+    outer.holes.push(cutout);
 
-    for (const slot of layout) {
-      const target = slot.isAccent ? accentCaps : baseCaps;
-      target.push({
-        x: slot.x,
-        y: 0,
-        z: slot.z,
-        sx: slot.w,
-        sy: 1,
-        sz: 0.22,
-      });
-    }
-
-    const capGeo = factory.trackDisposable(new THREE.BoxGeometry(1, 0.13, 1));
-    group.add(
-      buildInstancedMesh(capGeo, factory.mattePlastic(0xdbe2ea, 0.55), baseCaps)
+    const bezelGeo = factory.trackDisposable(
+      new THREE.ExtrudeGeometry(outer, {
+        depth: 0.18,
+        bevelEnabled: true,
+        bevelSize: 0.018,
+        bevelThickness: 0.015,
+        bevelSegments: 3,
+      })
     );
-    group.add(
-      buildInstancedMesh(capGeo, factory.mattePlastic(0x0284c7, 0.42), accentCaps)
-    );
+    bezelGeo.rotateX(-Math.PI / 2);
+    bezelGeo.center();
 
-    // Knurled Aluminum Rotary Volume Knob at top-right corner
-    const knob = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(0.115, 0.115, 0.16, 24)),
-      factory.metal(0xf59e0b, 0.22, 0.94, 0.6)
-    );
-    knob.position.set(1.92, 0.02, -0.51);
-    group.add(knob);
+    const aluMat = factory.metal(0x334155, 0.28, 0.92, 0.6);
+    group.add(new THREE.Mesh(bezelGeo, aluMat));
 
     parts.push(
       finalizePart(
         {
-          id: 'kb-keycaps',
+          id: 'kbd-top-case',
           layerIndex: 1,
-          name: '67-Key Double-Shot PBT Keycaps & Knob',
-          category: 'Tactile Interface',
-          material: '1.5mm Double-Shot PBT + CNC Brass Knob',
-          accuracyTag: 'Verified Standard',
-          engineeringFunction:
-            'Provides sculpted Cherry-profile finger dishes resistant to shine alongside a weighted knurled EC11 rotary media encoder.',
-          workingPrinciple:
-            'Two-stage injection molding fuses an inner legend core permanently inside an outer textured PBT shell, while the D-shaft brass knob turns an incremental quadrature encoder.',
-          connectedTo:
-            'Press-fits over cross-shaped MX(+) POM stems across all 67 switches; stabilizer-equipped keys ride balanced dual wire bars.',
-          engineeringImportance:
-            'Dense 1.5 mm PBT walls absorb hollow keystroke resonance to produce a deep acoustic signature ("thock") and resist finger oil polishing.',
-          failureModes: [
-            'Spacebar wire rattle from uneven stabilizer housing lubrication',
-            'Stretched MX cruciform stem sockets causing loose keycap pop-off',
-          ],
-          technicalFacts: [
-            'Polybutylene Terephthalate (PBT) resists UV yellowing and ABS shine for >10 years',
-            '65% ANSI layout keeps dedicated arrow cluster and navigation column while trimming ~35% width',
-          ],
-          teardownStepNote:
-            'Pull the weighted brass rotary knob straight upward, then use a wire keycap puller to extract all 67 PBT keycaps.',
-          specs: [
-            { label: 'Key Count', value: '67 Keys (65% ANSI)', basis: 'Verified Standard' },
-            { label: 'Wall Thickness', value: '~1.5 mm Double-Shot PBT', basis: 'Approximate Dimension' },
-            { label: 'Rotary Knob', value: 'EC11 Quadrature Encoder', basis: 'Verified Standard' },
-          ],
-          isShell: false,
-        },
-        group,
-        new THREE.Vector3(0, 1.9, 0),
-        factory
-      )
-    );
-  }
-
-  // 2. 67 Hot-Swap Tactile Mechanical Switches (Housings, Stems & Gold Pins)
-  {
-    const group = new THREE.Group();
-    group.position.set(0, 0.2, 0);
-
-    const housingTransforms: InstanceTransform[] = [];
-    const stemTransforms: InstanceTransform[] = [];
-    const pinTransforms: InstanceTransform[] = [];
-
-    for (const slot of layout) {
-      housingTransforms.push({ x: slot.x, y: 0, z: slot.z });
-      stemTransforms.push({ x: slot.x, y: 0.08, z: slot.z });
-      pinTransforms.push({ x: slot.x - 0.035, y: -0.08, z: slot.z - 0.02 });
-      pinTransforms.push({ x: slot.x + 0.035, y: -0.08, z: slot.z + 0.02 });
-    }
-
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.16, 0.11, 0.16)),
-        factory.glass(0xe2e8f0, 0.55, 1.48),
-        housingTransforms
-      )
-    );
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.075, 0.07, 0.075)),
-        factory.mattePlastic(0xf97316, 0.35),
-        stemTransforms
-      )
-    );
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.01, 0.01, 0.05, 6)),
-        factory.metal(0xfbbf24, 0.18, 0.96),
-        pinTransforms
-      )
-    );
-
-    parts.push(
-      finalizePart(
-        {
-          id: 'kb-switches',
-          layerIndex: 2,
-          name: '67× Tactile Mechanical Switches',
-          category: 'Electro-Mechanical Actuators',
-          material: 'Polycarbonate Top + POM Stems + Gold Leaf',
-          accuracyTag: 'Verified Standard',
-          engineeringFunction:
-            'Each switch houses a 62g progressive coil spring, self-lubricating POM cross-stem, and dual gold-alloy contact pins rated for 80M presses.',
-          workingPrinciple:
-            'Pressing the POM slider stem slides a stepped tactile bump past two beryllium-copper gold-plated leaf springs, momentarily closing the key matrix column-row circuit.',
-          connectedTo:
-            'Snaps firmly into 14×14 mm cutouts on the brass switch plate while both copper/gold pins push vertically into hot-swap PCB sockets.',
-          engineeringImportance:
-            'Individual modular discrete switches provide linear/tactile control and hot-swappable maintenance with zero soldering.',
-          failureModes: [
-            'Key chattering (double-typing) from oxidized leaf contacts or dry debris',
-            'Bent copper contact pin during careless crooked hot-swap insertion',
-          ],
-          technicalFacts: [
-            'Polyoxymethylene (POM) acetal resin provides ultra-low self-lubricating sliding friction',
-            'Cross-point gold contact welding eliminates galvanic oxidation bounce',
-          ],
-          teardownStepNote:
-            'Pinch the north and south switch housing clips with a metal switch puller and pull all 67 tactile switches clear of the brass plate.',
-          specs: [
-            { label: 'Switch Type', value: '~62 g Tactile MX Class', basis: 'Approximate Dimension' },
-            { label: 'Total Travel', value: '3.6 mm (2.0 mm Actuation)', basis: 'Verified Standard' },
-            { label: 'Contact Pins', value: '134× Gold-Plated Leaf Pins', basis: 'Verified Standard' },
-          ],
-          isShell: false,
-        },
-        group,
-        new THREE.Vector3(0, 1.32, 0),
-        factory
-      )
-    );
-  }
-
-  // 3. Sandblasted Brass Switch Plate & Poron Gasket Strips
-  {
-    const group = new THREE.Group();
-    group.position.set(0, 0.13, 0);
-
-    const plateGeo = createRoundedRectPlate(CASE_W - 0.24, CASE_D - 0.22, 0.028, 0.05, 0.003, 0.003);
-    plateGeo.rotateX(-Math.PI / 2);
-    group.add(new THREE.Mesh(plateGeo, factory.metal(0xd4af37, 0.28, 0.94, 0.65)));
-
-    // 12 Poron silicone gasket mounting tabs around plate perimeter
-    const gasketTransforms: InstanceTransform[] = [];
-    for (let i = 0; i < 6; i++) {
-      const gx = -1.7 + i * 0.68;
-      gasketTransforms.push({ x: gx, y: 0, z: -(CASE_D - 0.18) / 2 });
-      gasketTransforms.push({ x: gx, y: 0, z: (CASE_D - 0.18) / 2 });
-    }
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.24, 0.05, 0.06)),
-        factory.rubber(0x0f172a, 0.9),
-        gasketTransforms
-      )
-    );
-
-    parts.push(
-      finalizePart(
-        {
-          id: 'kb-plate',
-          layerIndex: 3,
-          name: 'CNC Brass Plate & Poron Gaskets',
-          category: 'Acoustic Mount',
-          material: 'Sandblasted C260 Brass + Poron Foam',
-          accuracyTag: 'Verified Standard',
-          engineeringFunction:
-            'Stabilizes all 67 switches and isolates typing vibrations from the aluminum chassis via 12 perimeter Poron compression gaskets.',
-          workingPrinciple:
-            'The sandwich assembly floats suspended between top and bottom open-cell urethane Poron foam tabs so hard key bottom-outs flex slightly without metal-on-metal contact.',
-          connectedTo:
-            'Holds switches above the PCB foam and rests solely on 12 elastomeric Poron perimeter shelves milled inside the CNC case.',
-          engineeringImportance:
-            'Acoustic gasket decoupling transforms rigid metallic bottom-out harshness into a cushioned, uniform typing feel across every key.',
-          failureModes: [
-            'Crushed compressed Poron foam tabs losing bounce over multi-year heavy use',
-            'Tarnish fingerprinting on raw unlacquered brass plates during humid assembly',
-          ],
-          technicalFacts: [
-            'C260 cartridge brass offers higher density (~8.5 g/cm³) than FR-4 or polycarbonate plates for brighter acoustics',
-            'Flex-cuts in gasket assemblies balance edge-to-center stiffness gradient',
-          ],
-          teardownStepNote:
-            'Lift the sandblasted C260 brass switch plate + 12 perimeter Poron gasket tabs out of the aluminum chassis.',
-          specs: [
-            { label: 'Plate Thickness', value: '1.5 mm C260 Brass', basis: 'Verified Standard' },
-            { label: 'Mount Style', value: '12-Point Gasket Isolated', basis: 'Illustrative Representation' },
-            { label: 'Damping', value: 'Poron Urethane Gaskets', basis: 'Verified Standard' },
-          ],
-          isShell: false,
-        },
-        group,
-        new THREE.Vector3(0, 0.72, 0),
-        factory
-      )
-    );
-  }
-
-  // 4. Hot-Swap RGB PCB + 67 Kailh Sockets + 67 SMD RGB LEDs + MCU
-  {
-    const group = new THREE.Group();
-    group.position.set(0, 0.03, 0);
-
-    const pcbTex = createPcbTexture(maxAnisotropy, '#111827', '#1e40af', '#fbbf24');
-    const pcbGeo = createRoundedRectPlate(CASE_W - 0.28, CASE_D - 0.26, 0.032, 0.05, 0.003, 0.003);
-    pcbGeo.rotateX(-Math.PI / 2);
-    group.add(new THREE.Mesh(pcbGeo, factory.texturedPbr(pcbTex, 0.44, 0.18)));
-
-    const socketTransforms: InstanceTransform[] = [];
-    const ledTransforms: InstanceTransform[] = [];
-    for (const slot of layout) {
-      socketTransforms.push({ x: slot.x, y: -0.025, z: slot.z });
-      ledTransforms.push({ x: slot.x, y: 0.02, z: slot.z + 0.065 });
-    }
-
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.14, 0.024, 0.06)),
-        factory.mattePlastic(0x090d14, 0.35),
-        socketTransforms
-      )
-    );
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.036, 0.014, 0.036)),
-        factory.emissive(0x38bdf8, 0x0ea5e9, 0.9),
-        ledTransforms
-      )
-    );
-
-    // QMK/VIA ARM Cortex MCU + USB-C Daughterboard JST port
-    const mcu = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.22, 0.024, 0.22)),
-      factory.mattePlastic(0x090d14, 0.28)
-    );
-    mcu.position.set(-0.85, -0.024, -0.15);
-    group.add(mcu);
-
-    const usbPort = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.22, 0.07, 0.16)),
-      factory.metal(0xcbd5e1, 0.2, 0.95)
-    );
-    usbPort.position.set(-1.32, 0.01, -0.58);
-    group.add(usbPort);
-
-    parts.push(
-      finalizePart(
-        {
-          id: 'kb-pcb',
-          layerIndex: 4,
-          name: 'Hot-Swap RGB PCB & Kailh Sockets',
-          category: 'Logic & Illumination',
-          material: '1.6mm Flex-Cut FR-4 + QMK ARM MCU',
-          accuracyTag: 'Verified Standard',
-          engineeringFunction:
-            'Hosts 67 solderless Kailh hot-swap sockets, 67 south-facing addressable RGB SMD LEDs, and an STM32 ARM microcontroller running QMK firmware.',
-          workingPrinciple:
-            'The MCU scans an anti-ghosting 1N4148 diode matrix at 1,000 Hz while serial SPI-like PWM signals drive per-key RGB SMD LEDs and hot-swap spring wipers grip switch pins.',
-          connectedTo:
-            'Joins via JST daughterboard cable to the external USB-C port bezel, pairs thermally over the battery acoustic pad, and accepts all 67 switches.',
-          engineeringImportance:
-            'South-facing RGB placement avoids physical interference with angled Cherry-profile keycap walls during deep actuation.',
-          failureModes: [
-            'Detached SMD hot-swap socket pads caused by forcing an un-aligned switch pin without rear support',
-            'Static ESD shock zapping USB-C data lines if daughterboard TVS diode fails',
-          ],
-          technicalFacts: [
-            'Open-source QMK/VIA firmware saves custom keymaps and macros directly onto onboard flash memory',
-            'Each key requires a series switching diode to achieve full N-Key Rollover (NKRO)',
-          ],
-          teardownStepNote:
-            'Unplug the JST daughterboard + battery leads and lift the 1.6 mm hot-swap PCB assembly out of the bottom case.',
-          specs: [
-            { label: 'Sockets', value: '67× Kailh Hot-Swap', basis: 'Verified Standard' },
-            { label: 'Illumination', value: '67× South-Facing ARGB', basis: 'Illustrative Representation' },
-            { label: 'Firmware', value: 'QMK / VIA 1,000 Hz NKRO', basis: 'Verified Standard' },
-          ],
-          isShell: false,
-        },
-        group,
-        new THREE.Vector3(0, 0.12, 0),
-        factory
-      )
-    );
-  }
-
-  // 5. Dual Flat Li-Po Battery & Acoustic Silicone Dampener
-  {
-    const group = new THREE.Group();
-    group.position.set(0, -0.06, 0);
-
-    const batTex = createBatteryLabelTexture(
-      maxAnisotropy,
-      '4,000 mAh LI-PO',
-      '3.7V · 14.8 Wh',
-      'LOW-LATENCY WIRELESS',
-      '#34d399'
-    );
-    const pad = new THREE.Mesh(
-      createRoundedRectPlate(CASE_W - 0.42, CASE_D - 0.36, 0.04, 0.04, 0.004, 0.004),
-      factory.rubber(0x1e293b, 0.85)
-    );
-    pad.rotation.x = Math.PI / 2;
-    group.add(pad);
-
-    for (const bx of [-0.92, 0.92]) {
-      const cell = new THREE.Mesh(
-        createRoundedRectPlate(1.32, 0.65, 0.055, 0.03, 0.005, 0.005),
-        factory.mattePlastic(0x0f172a, 0.45)
-      );
-      cell.rotation.x = Math.PI / 2;
-      cell.position.set(bx, 0.04, 0);
-      group.add(cell);
-
-      const label = new THREE.Mesh(
-        factory.trackDisposable(new THREE.PlaneGeometry(1.12, 0.52)),
-        factory.texturedPbr(batTex, 0.38, 0.15)
-      );
-      label.rotation.x = -Math.PI / 2;
-      label.position.set(bx, 0.07, 0);
-      group.add(label);
-    }
-
-    parts.push(
-      finalizePart(
-        {
-          id: 'kb-battery',
-          layerIndex: 5,
-          name: 'Dual 4,000 mAh Cells & Acoustic Pad',
-          category: 'Power & Acoustics',
-          material: 'Molded Silicone + Twin Polymer Cells',
+          name: 'CNC 6063 Aluminum Top Case Bezel',
+          category: 'Protective Exterior',
+          parentAssembly: 'Aluminum Chassis',
+          material: 'Bead-Blasted Anodized 6063 Aluminum',
           accuracyTag: 'Approximate Dimension',
+          evidenceStatus: 'APPROXIMATE',
           engineeringFunction:
-            'Eliminates hollow case ping across the lower aluminum cavity while delivering 14.8 Wh of rechargeable 2.4 GHz wireless power.',
+            'Frames the 65% key layout with uniform side bezels and clamps the perimeter gaskets above the switch plate.',
           workingPrinciple:
-            'Viscoelastic Shore 30A silicone converts acoustic sound waves inside the hollow aluminum tub into negligible thermal losses while parallel Li-Po pouches sustain wireless polling.',
+            'Internal recessed lip pockets compress upper Poron gasket strips evenly onto the brass plate wings without rigid metal-on-metal contact.',
           connectedTo:
-            'Nests cleanly in milled lower-case floor pockets and connects via protected BMS thermistor cable to the main QMK PCB.',
+            'Bolts downward from beneath into the bottom aluminum case housing.',
           engineeringImportance:
-            'CNC aluminum cases ring tuning-fork frequencies unless filled with dense elastomeric silicone and recessed cell pockets.',
+            'Eliminating hard screw posts along the typing area isolates typing resonance and deepens acoustic profile.',
+          realWorldApplications: ['Custom gasket-mount mechanical keyboards', 'Precision CNC desktop tools'],
+          engineeringExplanation:
+            'A 6.5° typing angle machined into the housing pairs with thin side chamfers to sit cleanly around 67 keycaps.',
           failureModes: [
-            'Swell hazard if non-compliant high-voltage phone chargers bypass BMS regulation',
-            'Trapped silicone edge pinching gasket travel if misaligned during reassembly',
+            'Anodization nicks along sharp top chamfer edges',
+            'Pinched gasket strips shifting plate center',
           ],
-          technicalFacts: [
-            'Twin thin split cells allow the sloped 6.5° chassis profile to maintain ultra-low front typing height',
-            'Turning off per-key RGB LEDs stretches wireless runtime from ~20 hours past ~200 hours',
-          ],
-          teardownStepNote:
-            'Lift the Shore 30A silicone case dampener pad together with the dual 2,000 mAh wireless polymer battery cells.',
+          technicalFacts: ['Bead-blasted with 180-grit zirconium oxide before Type II anodizing'],
+          teardownStepNote: 'Lift the CNC aluminum top frame straight up once keycaps and bottom fasteners are freed.',
           specs: [
-            { label: 'Total Capacity', value: '~4,000 mAh (2× 2,000)', basis: 'Approximate Dimension' },
-            { label: 'Acoustic Core', value: 'Shore 30A Molded Silicone', basis: 'Verified Standard' },
-            { label: 'Wireless Life', value: 'Up to ~240 hrs (LED Off)', basis: 'Illustrative Representation' },
+            { label: 'Form Factor', value: '65% Compact (67 Keys)', basis: 'Approximate Dimension' },
+            { label: 'Alloy', value: 'CNC 6063-T6 Aluminum', basis: 'Illustrative Representation' },
           ],
-          isShell: false,
+          isShell: true,
         },
         group,
-        new THREE.Vector3(0, -0.58, 0),
+        new THREE.Vector3(0, 1.3, 0),
         factory
       )
     );
   }
 
-  // 6. CNC Anodized Aluminum Case & Brushed Brass Bottom Weight (Shell)
+  // 2. Bottom Case & Brass Weight (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.16, 0);
+    group.position.set(0, -0.2, 0);
 
-    const caseGeo = createRoundedRectPlate(CASE_W, CASE_D, 0.24, 0.1, 0.015, 0.015);
-    caseGeo.rotateX(-Math.PI / 2);
-    group.add(new THREE.Mesh(caseGeo, factory.metal(0x334155, 0.34, 0.9, 0.65)));
-
-    // Underside inlaid brass acoustic weight bar
-    const weight = new THREE.Mesh(
-      createRoundedRectPlate(2.35, 0.62, 0.04, 0.04, 0.005, 0.005),
-      factory.metal(0xd4af37, 0.2, 0.96, 0.7)
+    const caseMat = factory.metal(0x1e293b, 0.32, 0.9, 0.5);
+    const soleMesh = new THREE.Mesh(
+      createRoundedRectPlate(W, 0.2, D, 0.08, 0.015, 0.015),
+      caseMat
     );
-    weight.rotation.x = Math.PI / 2;
-    weight.position.y = -0.12;
-    group.add(weight);
+    group.add(soleMesh);
 
-    // 8 Instanced case assembly hex screws
-    const screwTransforms: InstanceTransform[] = [];
-    for (let i = 0; i < 4; i++) {
-      const sx = -1.85 + i * 1.23;
-      screwTransforms.push({ x: sx, y: -0.125, z: -0.62 });
-      screwTransforms.push({ x: sx, y: -0.125, z: 0.62 });
-    }
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.032, 0.032, 0.02, 6)),
-        factory.metal(0xe2e8f0, 0.2, 0.96),
-        screwTransforms
-      )
+    const brassWeight = new THREE.Mesh(
+      createRoundedRectPlate(2.55, 0.04, 0.65, 0.04, 0.008, 0.008),
+      factory.metal(0xd4af37, 0.18, 0.96, 0.65)
     );
-
-    // Underside 4 corner non-slip silicone desk bumpons
-    const feetTransforms: InstanceTransform[] = [
-      { x: -1.96, y: -0.125, z: -0.62 },
-      { x: 1.96, y: -0.125, z: -0.62 },
-      { x: -1.96, y: -0.125, z: 0.62 },
-      { x: 1.96, y: -0.125, z: 0.62 },
-    ];
-    group.add(
-      buildInstancedMesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 16)),
-        factory.rubber(0x0f172a, 0.92),
-        feetTransforms
-      )
-    );
+    brassWeight.position.y = -0.095;
+    group.add(brassWeight);
 
     parts.push(
       finalizePart(
         {
-          id: 'kb-chassis',
-          layerIndex: 6,
-          name: 'CNC 6063 Aluminum Case & Brass Weight',
-          category: 'Structural Chassis',
-          material: '6063 Anodized Aluminum + PVD Brass Weight',
-          accuracyTag: 'Verified Standard',
+          id: 'kbd-bottom-case',
+          layerIndex: 2,
+          name: 'Bottom Case Housing & Brass Sole Weight',
+          category: 'Structural Acoustic Base',
+          parentAssembly: 'Aluminum Chassis',
+          material: 'CNC 6063 Aluminum Tub + Sandblasted C360 Brass Sole Weight',
+          accuracyTag: 'Approximate Dimension',
+          evidenceStatus: 'APPROXIMATE',
           engineeringFunction:
-            'Provides a 1.8 kg resonant-free typing foundation machined from solid billet aluminum with an inlaid brass sole weight, 4 silicone feet, and 6.5° typing angle.',
+            'Forms the acoustic cavity floor, houses batteries and daughterboard pockets, and anchors desk stability via a heavy brass sole weight.',
           workingPrinciple:
-            '5-axis CNC milling carves the unibody from solid 6063 aluminum billet while an inlaid PVD-coated brass sole mass shifts resonance modes downward.',
+            'Added mass from the C360 brass block (~8.5 g/cm³) shifts enclosure natural resonant frequency downward and prevents desk sliding.',
           connectedTo:
-            'Clamps the brass plate Poron gaskets around its interior lip and fastens top-to-bottom via 8 countersunk hex bolts concealed beneath corner feet.',
+            'Receives M2.5 fasteners from the top bezel and nests the case foam, battery, and USB-C daughterboard.',
           engineeringImportance:
-            'High mass + high-friction silicone feet prevent desk sliding while absorbing acoustic desk-top coupling.',
+            'Acoustic cavity depth and dense metal mass suppress hollow plastic ringing ("case ping").',
+          realWorldApplications: ['Acoustic-damped workstation keyboards', 'Precision CNC instrumentation bases'],
+          engineeringExplanation:
+            'Internal milled ribs channel cable harness routing safely underneath the PCB without pinching JST leads.',
           failureModes: [
-            'Galled aluminum threads if stainless hex screws are cross-threaded during closure',
-            'Micro-scratching on mirror-polished PVD brass weight without soft deskmat',
+            'Clear-coat oxidation patina spots on exposed brass weight',
+            'Thread stripping in soft aluminum M2.5 screw bosses',
           ],
-          technicalFacts: [
-            '6063-T6 billet aluminum anodizes uniformly without casting porosity streaks',
-            'Hidden recessed screws beneath silicone feet keep the bottom aesthetic seamless',
-          ],
-          teardownStepNote:
-            'Switch to Bottom View to inspect the inlaid PVD brass weight, 4 corner silicone feet, and 8 hex case assembly fasteners.',
+          technicalFacts: ['C360 brass density (8.5 g/cm³) adds >3× mass density over aluminum alone'],
+          teardownStepNote: 'Set the CNC bottom aluminum tub and external brass sole weight flat on the workbench.',
           specs: [
-            { label: 'Billet Alloy', value: '6063-T6 CNC Anodized', basis: 'Verified Standard' },
-            { label: 'Typing Angle', value: '~6.5° Ergonomic Slope', basis: 'Approximate Dimension' },
-            { label: 'Assembled Mass', value: '~1,840 g With Brass Sole', basis: 'Approximate Dimension' },
+            { label: 'Sole Weight', value: 'Sandblasted C360 Brass', basis: 'Illustrative Representation' },
+            { label: 'Footprint', value: '~315 × 114 mm Class', basis: 'Approximate Dimension' },
           ],
           isShell: true,
         },
@@ -537,25 +191,866 @@ export function buildKeyboard(
     );
   }
 
-  for (const p of parts) {
-    root.add(p.group);
+  // 3. Keycaps (67 Instanced PBT Keycaps)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.34, 0);
+
+    const stdGeo = factory.trackDisposable(new THREE.BoxGeometry(1, 0.125, 0.19));
+    const stdMat = factory.mattePlastic(0xe2e8f0, 0.72);
+    const accMat = factory.mattePlastic(0x0284c7, 0.65);
+
+    const stdTransforms: InstanceTransform[] = [];
+    const accTransforms: InstanceTransform[] = [];
+    for (const k of layout) {
+      const tr: InstanceTransform = { x: k.x, y: 0, z: k.z, sx: k.w, sy: 1, sz: 1 };
+      if (k.isAccent) accTransforms.push(tr);
+      else stdTransforms.push(tr);
+    }
+    group.add(buildInstancedMesh(stdGeo, stdMat, stdTransforms));
+    group.add(buildInstancedMesh(stdGeo, accMat, accTransforms));
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-keycaps',
+          layerIndex: 3,
+          name: '67 Double-Shot PBT Sculpted Keycaps',
+          category: 'Ergonomic Input',
+          parentAssembly: 'Switch & Keycap Matrix',
+          material: '1.5 mm Double-Shot Polybutylene Terephthalate (PBT)',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Presents sculpted cylindrical finger wells and permanent double-shot legends spaced on a 19.05 mm MX grid.',
+          workingPrinciple:
+            'Two-stage injection molding fuses legend plastic permanently into the outer shell so symbols never fade; thick 1.5 mm walls deepen acoustic thock.',
+          connectedTo:
+            'Press-fits over the cruciform (+) cross-stems of all 67 mechanical switches.',
+          engineeringImportance:
+            'PBT resists UV yellowing and finger-oil shine far longer than thinner single-shot ABS keycaps.',
+          realWorldApplications: ['Heavy daily developer keyboards', 'Broadcast studio control consoles'],
+          engineeringExplanation:
+            'Varying row profiles (R1–R4) angle each key surface radially toward wrist resting posture.',
+          failureModes: [
+            'Worn-out loose stem cross sockets from repeated hot-swaps',
+            'Warped long 6.25u spacebars binding stabilizer return',
+          ],
+          technicalFacts: ['19.05 mm (0.75 in) unit key spacing matches ISO/ANSI mechanical standards'],
+          teardownStepNote: 'Use a wire keycap puller vertically to unseat all 67 PBT caps.',
+          specs: [
+            { label: 'Grid Pitch', value: '19.05 mm (0.75 in) Standard', basis: 'Verified Standard' },
+            { label: 'Wall Thickness', value: '~1.5 mm Double-Shot PBT', basis: 'Approximate Dimension' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 1.05, 0),
+        factory
+      )
+    );
+  }
+
+  // 4. Switch Housings (67 Instanced Polycarbonate Housings)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.21, 0);
+
+    const hGeo = factory.trackDisposable(new THREE.BoxGeometry(0.155, 0.085, 0.155));
+    const hMat = factory.glass(0x94a3b8, 0.55, 1.56);
+    const hTransforms: InstanceTransform[] = layout.map((k) => ({ x: k.x, y: 0, z: k.z }));
+    group.add(buildInstancedMesh(hGeo, hMat, hTransforms));
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-switch-housings',
+          layerIndex: 4,
+          name: '67 Polycarbonate MX Switch Housings',
+          category: 'Switch Mechanics',
+          parentAssembly: 'Switch & Keycap Matrix',
+          material: 'Clear Polycarbonate Top + Nylon PA66 Bottom Housing',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Guides switch stem rails squarely through 4 mm total key travel and clips into the brass switch plate.',
+          workingPrinciple:
+            'Four latch tabs snap onto the 1.5 mm plate cutouts while translucent polycarbonate windows pipe south-facing SMD LED glow upward.',
+          connectedTo:
+            'Snapped into the C260 brass mounting plate and seated over the hot-swap PCB sockets.',
+          engineeringImportance:
+            'Tight stem-rail clearances reduce key wobble at off-center presses.',
+          realWorldApplications: ['Modular hot-swap switches', 'Light-piped backlit key matrices'],
+          engineeringExplanation:
+            'Polycarbonate top shells filter switch-return clack slightly brighter than full-nylon housings while letting RGB light diffuse cleanly.',
+          failureModes: [
+            'Cracked retention clip tabs during rough plate extraction',
+            'Scratched guide rails without thin synthetic grease',
+          ],
+          technicalFacts: ['Conforms to standard 14 × 14 mm MX switch cutout footprint'],
+          teardownStepNote: 'Use a switch puller to squeeze the north/south clips of all 67 MX housings.',
+          specs: [
+            { label: 'Cutout Standard', value: '14.0 × 14.0 mm MX', basis: 'Verified Standard' },
+            { label: 'Units Installed', value: '67 Modular Switches', basis: 'Verified Standard' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 0.78, 0),
+        factory
+      )
+    );
+  }
+
+  // 5. Switch Stems (67 POM Stems)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.25, 0);
+
+    const stemGeo = factory.trackDisposable(new THREE.BoxGeometry(0.055, 0.09, 0.055));
+    const stemMat = factory.mattePlastic(0xf97316, 0.35);
+    const stemTransforms: InstanceTransform[] = layout.map((k) => ({ x: k.x, y: 0, z: k.z }));
+    group.add(buildInstancedMesh(stemGeo, stemMat, stemTransforms));
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-switch-stems',
+          layerIndex: 5,
+          name: '67 POM Tactile Cross-Stems',
+          category: 'Switch Mechanics',
+          parentAssembly: 'Switch & Keycap Matrix',
+          material: 'Self-Lubricating Polyoxymethylene (POM / Delrin)',
+          accuracyTag: 'Illustrative Representation',
+          evidenceStatus: 'ILLUSTRATIVE',
+          engineeringFunction:
+            'Actuates the gold leaf contact at 2.0 mm pre-travel via a profiled tactile leg bump.',
+          workingPrinciple:
+            'As the user presses the cap, profiled cam legs on the POM slider push past the brass leaf bump before letting the contact snap closed.',
+          connectedTo:
+            'Captures inside each polycarbonate switch housing between the keycap and internal coil spring.',
+          engineeringImportance:
+            'Low-friction POM sliding against nylon produces crisp tactile feedback across 50M+ actuations.',
+          realWorldApplications: ['Tactile mechanical switches', 'Low-friction precision cam sliders'],
+          engineeringExplanation:
+            'Tactile leg slope angle and depth dictate whether the key feels sharply tactile right at the top or smoothly rounded.',
+          failureModes: [
+            'Broken cruciform (+) stem prongs from pulling tight keycaps at an angle',
+            'Dust grit increasing sliding scratchiness',
+          ],
+          technicalFacts: ['Low-friction POM coefficient (~0.18–0.22) keeps strokes smooth over millions of presses'],
+          teardownStepNote: 'Crack open switch housings to lift out the 67 POM tactile cruciform sliders.',
+          specs: [
+            { label: 'Pre-Travel / Total', value: '2.0 mm / 4.0 mm Class', basis: 'Approximate Dimension' },
+            { label: 'Polymer', value: 'Acetal Copolymer (POM)', basis: 'Illustrative Representation' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 0.92, 0.18),
+        factory
+      )
+    );
+  }
+
+  // 6. Switch Springs and Contacts (67 Coils + Gold Leaves)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.17, 0);
+
+    const springGeo = factory.trackDisposable(createSpiralSpringGeometry(3, 0.015, 0.028, 0.005));
+    springGeo.rotateX(Math.PI / 2);
+    const goldMat = factory.metal(0xfbbf24, 0.18, 0.96);
+    const spTransforms: InstanceTransform[] = layout.map((k) => ({ x: k.x, y: 0, z: k.z }));
+    group.add(buildInstancedMesh(springGeo, goldMat, spTransforms));
+
+    const leafGeo = factory.trackDisposable(new THREE.BoxGeometry(0.018, 0.055, 0.07));
+    const leafMat = factory.metal(0xd97706, 0.22, 0.94);
+    const leafTransforms: InstanceTransform[] = layout.map((k) => ({ x: k.x + 0.045, y: 0, z: k.z }));
+    group.add(buildInstancedMesh(leafGeo, leafMat, leafTransforms));
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-springs-contacts',
+          layerIndex: 6,
+          name: '67 Progressive Springs & Gold Contact Leaves',
+          category: 'Electrical Contact',
+          parentAssembly: 'Switch & Keycap Matrix',
+          material: 'Gold-Plated Music Wire Springs + Crosspoint Copper-Alloy Leaves',
+          accuracyTag: 'Illustrative Representation',
+          evidenceStatus: 'ILLUSTRATIVE',
+          engineeringFunction:
+            'Provides consistent ~62 gf bottom-out return tension and gold-on-gold contact closure with sub-millisecond bounce.',
+          workingPrinciple:
+            'Crosspoint gold alloy bars close perpendicularly when the POM stem cam moves out of the way, routing row/column scan current to the MCU.',
+          connectedTo:
+            'Rests on the bottom switch housing base with two gold terminal pins protruding downward into the hot-swap sockets.',
+          engineeringImportance:
+            'Crosspoint gold contacts resist sulfidation and contact chatter across 50M+ actuations.',
+          realWorldApplications: ['Crosspoint tactile micro-contacts', 'Precision helical springs'],
+          engineeringExplanation:
+            'Progressive wire coil spacing gently ramps force near bottom-out to cushion hard typing impacts.',
+          failureModes: [
+            'Harmonic spring ping vibration without light oil film on ends',
+            'Bent brass contact pin from misaligned hot-swap insertion',
+          ],
+          technicalFacts: ['Orthogonal crosspoint gold bars ensure reliable low-resistance closure'],
+          teardownStepNote: 'Inspect the 67 progressive gold-plated springs and crosspoint leaf contacts inside each switch.',
+          specs: [
+            { label: 'Bottom-Out Force', value: '~62 gf Progressive', basis: 'Approximate Dimension' },
+            { label: 'Contact Metallurgy', value: 'Gold Crosspoint Alloy', basis: 'Illustrative Representation' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 0.62, 0.25),
+        factory
+      )
+    );
+  }
+
+  // 7. Stabilizers
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.16, 0);
+
+    const wireMat = factory.metal(0xfbbf24, 0.16, 0.96);
+    const housingMat = factory.mattePlastic(0x0f172a, 0.45);
+    const stabPositions = [
+      { x: 1.08, z: -0.48, span: 0.34 }, // Backspace
+      { x: 1.12, z: 0.0, span: 0.42 },  // Enter
+      { x: -1.32, z: 0.235, span: 0.42 }, // Left Shift
+      { x: -0.18, z: 0.47, span: 1.25 }, // 6.25u Spacebar
+    ];
+
+    for (const s of stabPositions) {
+      const wire = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.012, 0.012, s.span, 10)),
+        wireMat
+      );
+      wire.rotation.z = Math.PI / 2;
+      wire.position.set(s.x, 0, s.z - 0.06);
+      group.add(wire);
+
+      for (const side of [-1, 1]) {
+        const stem = new THREE.Mesh(
+          factory.trackDisposable(new THREE.BoxGeometry(0.075, 0.1, 0.12)),
+          housingMat
+        );
+        stem.position.set(s.x + side * (s.span / 2), 0.02, s.z);
+        group.add(stem);
+      }
+    }
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-stabilizers',
+          layerIndex: 7,
+          name: 'PCB-Mount Screw-In Stabilizer Assemblies',
+          category: 'Stabilization Linkages',
+          parentAssembly: 'Switch & Keycap Matrix',
+          material: 'Gold-Plated Stainless Balance Wires + Lubricated POM Sliders',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Balances wide multi-unit keys (Spacebar, Enter, Backspace, Shift) so pressing either corner depresses the entire key evenly.',
+          workingPrinciple:
+            'Bent 90° balance wire arms twist in torsion inside left and right POM sliders whenever one side drops, pulling the opposite end down in lockstep.',
+          connectedTo:
+            'Screws directly into the 1.6 mm PCB around the Spacebar, Enter, Backspace, and Left Shift footprints.',
+          engineeringImportance:
+            'Properly tuned wire ends eliminate metallic tick/rattle on wide modifier keys.',
+          realWorldApplications: ['Long-bar balance linkages', 'Zero-tilt mechanical key travel'],
+          engineeringExplanation:
+            'Screw-in PCB mounting locks slider housings rigidly to the board even when yanking tight keycaps vertically.',
+          failureModes: [
+            'Wire rattle tick from unlubricated wire ends inside slider sleeves',
+            'Popped balance wire clip after forceful spacebar twist',
+          ],
+          technicalFacts: ['Balanced 6.25u wire span equals ~100 mm on 19.05 mm pitch'],
+          teardownStepNote: 'Unscrew the PCB-mount stabilizer housings from underneath the board to release all 4 balance wires.',
+          specs: [
+            { label: 'Stabilized Keys', value: 'Spacebar (6.25u), Enter, Back, LShift', basis: 'Verified Standard' },
+            { label: 'Mounting Type', value: 'PCB Screw-In', basis: 'Verified Standard' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 0.48, -0.35),
+        factory
+      )
+    );
+  }
+
+  // 8. Switch Mounting Plate
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.13, 0);
+
+    const plate = new THREE.Mesh(
+      createRoundedRectPlate(W - 0.34, 0.03, D - 0.32, 0.03, 0.002, 0.002),
+      factory.metal(0xd4af37, 0.24, 0.94, 0.65)
+    );
+    group.add(plate);
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-plate',
+          layerIndex: 8,
+          name: 'Sandblasted C260 Brass Switch Mounting Plate',
+          category: 'Structural Alignment',
+          parentAssembly: 'Switch & Keycap Matrix',
+          material: '1.5 mm CNC Laser-Cut C260 Brass Sheet',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Locks all 67 switch housings at exact 19.05 mm spacing and extends perimeter tabs onto the silicone/Poron case gaskets.',
+          workingPrinciple:
+            '1.5 mm plate thickness provides the exact snap step required by MX switch side latches while adding resonant firmness.',
+          connectedTo:
+            'Suspended between the top bezel gaskets and bottom gasket ledges above the plate foam and PCB.',
+          engineeringImportance:
+            'Switch plate stiffness strongly shapes typing bottom-out feel and harmonic key pitch.',
+          realWorldApplications: ['Precision laser-cut switch matrices', 'Gasket suspension wings'],
+          engineeringExplanation:
+            'Brass plates produce crisp high-clarity bottom-out acoustics compared to softer polycarbonate or POM plates.',
+          failureModes: [
+            'Tarnish fingerprinting without PVD or clear lacquer coat',
+            'Bent tab wings if dropped unassembled',
+          ],
+          technicalFacts: ['Standard MX switch snap thickness is precisely 1.5 mm (±0.1 mm)'],
+          teardownStepNote: 'Pull out the switches to separate the 1.5 mm C260 brass mounting plate from the plate foam.',
+          specs: [
+            { label: 'Plate Thickness', value: '1.5 mm MX Snap Standard', basis: 'Verified Standard' },
+            { label: 'Material', value: 'Sandblasted C260 Brass', basis: 'Illustrative Representation' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 0.35, 0),
+        factory
+      )
+    );
+  }
+
+  // 9. Main PCB (Hot-Swap Flex-Cut)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.03, 0);
+
+    const pcbTex = createPcbTexture(maxAnisotropy, '#090d16', '#334155', '#fbbf24');
+    const pcb = new THREE.Mesh(
+      createRoundedRectPlate(W - 0.38, 0.032, D - 0.36, 0.03, 0.002, 0.002),
+      factory.texturedPbr(pcbTex, 0.42, 0.25)
+    );
+    group.add(pcb);
+
+    const sockGeo = factory.trackDisposable(new THREE.BoxGeometry(0.11, 0.02, 0.055));
+    const sockMat = factory.mattePlastic(0x1e293b, 0.45);
+    const sockTransforms: InstanceTransform[] = layout.map((k) => ({ x: k.x, y: -0.025, z: k.z }));
+    group.add(buildInstancedMesh(sockGeo, sockMat, sockTransforms));
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-pcb',
+          layerIndex: 9,
+          name: '1.6 mm Flex-Cut Hot-Swap PCB',
+          category: 'Core Matrix',
+          parentAssembly: 'Main Electronics Stack',
+          material: '1.6 mm Matte Black FR-4 + 67 Copper Leaf Hot-Swap Sockets',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Connects 67 diode-isolated row/column switch intersections via tool-free Kailh-style hot-swap sockets.',
+          workingPrinciple:
+            'Each switch pin slides into phosphor-bronze spring clips soldered to the PCB underside; per-key SMD 1N4148 diodes guarantee N-key rollover (no ghosting).',
+          connectedTo:
+            'Interfaces with the MCU, RGB array, JST battery connector, and USB-C daughterboard cable.',
+          engineeringImportance:
+            'Allows changing tactile, linear, or clicky switches in seconds without soldering.',
+          realWorldApplications: ['N-Key Rollover scan matrices', 'Solder-free modular keyboards'],
+          engineeringExplanation:
+            'Precision laser relief cuts between alpha rows add subtle downward flex during heavy bottom-out.',
+          failureModes: [
+            'Pushed-off underside hot-swap pads when inserting switches with bent pins',
+            'Fractured matrix trace across deep flex-cut bridges',
+          ],
+          technicalFacts: ['Anti-ghosting Schottky/switching diodes isolate all 67 intersections for full NKRO'],
+          teardownStepNote: 'Flip the board to inspect the 67 underside hot-swap socket pads and JST plugs.',
+          specs: [
+            { label: 'Board Thickness', value: '1.6 mm FR-4 Standard', basis: 'Verified Standard' },
+            { label: 'Rollover', value: 'Full NKRO Diode Matrix', basis: 'Verified Standard' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 0.08, 0),
+        factory
+      )
+    );
+  }
+
+  // 10. Controller IC / MCU
+  {
+    const group = new THREE.Group();
+    group.position.set(0.35, 0.01, -0.25);
+
+    const dieTex = createSiliconDieTexture(maxAnisotropy, '#059669', '#0284c7');
+    const mcu = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.2, 0.025, 0.2)),
+      factory.texturedPbr(dieTex, 0.16, 0.5, 0.5)
+    );
+    group.add(mcu);
+
+    const resetBtn = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.08, 0.028, 0.06)),
+      factory.metal(0x94a3b8, 0.25, 0.9)
+    );
+    resetBtn.position.set(0.22, -0.005, 0);
+    group.add(resetBtn);
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-mcu',
+          layerIndex: 10,
+          name: 'QMK / VIA ARM Microcontroller',
+          category: 'Firmware Compute',
+          parentAssembly: 'Main Electronics Stack',
+          material: 'ARM Cortex-M4 32-Bit LQFP + Crystal + Bootloader Switch',
+          accuracyTag: 'Illustrative Representation',
+          evidenceStatus: 'ILLUSTRATIVE',
+          engineeringFunction:
+            'Scans the 5×15 switch matrix >1000 times per second, runs QMK debounce algorithms, and manages custom keymaps & RGB frames.',
+          workingPrinciple:
+            'Firmware strobes matrix columns sequentially and reads row inputs via GPIO interrupts, packing active USB HID keycodes at 1 ms intervals.',
+          connectedTo:
+            'Surface-mounted on the PCB underside alongside the bootloader reset switch and USB data lines.',
+          engineeringImportance:
+            'On-board flash retains custom layers, macros, and tap-hold timings across all operating systems.',
+          realWorldApplications: ['Open-firmware QMK/VIA keyboards', 'Macro control surfaces'],
+          engineeringExplanation:
+            'Symmetric eager-deferring debounce eliminates key chatter spikes while maintaining ~1 ms response latency.',
+          failureModes: [
+            'Failed bootloader flash requiring physical DFU reset switch',
+            'ESD spike corrupting USB transceiver pins',
+          ],
+          technicalFacts: ['Dedicated hardware reset tactile switch enters DFU bootloader for live QMK flashing'],
+          teardownStepNote: 'Locate the 48-pin ARM LQFP microcontroller and DFU reset button on the PCB underside.',
+          specs: [
+            { label: 'Firmware Stack', value: 'QMK / VIA Compatible', basis: 'Verified Standard' },
+            { label: 'Polling Rate', value: '1,000 Hz USB HID', basis: 'Verified Standard' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0.45, -0.15, -0.25),
+        factory
+      )
+    );
+  }
+
+  // 11. Lighting LEDs (67 SMD RGB LEDs)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, 0.052, 0);
+
+    const ledGeo = factory.trackDisposable(new THREE.BoxGeometry(0.055, 0.015, 0.04));
+    const ledMat = factory.emissive(0x38bdf8, 0x38bdf8, 1.45);
+    const ledTransforms: InstanceTransform[] = layout.map((k) => ({ x: k.x, y: 0, z: k.z + 0.055 }));
+    group.add(buildInstancedMesh(ledGeo, ledMat, ledTransforms));
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-leds',
+          layerIndex: 11,
+          name: '67 South-Facing Per-Key SMD RGB LEDs',
+          category: 'Illumination',
+          parentAssembly: 'Main Electronics Stack',
+          material: 'SK6812 / WS2812 Addressable RGB Emitter Packages',
+          accuracyTag: 'Illustrative Representation',
+          evidenceStatus: 'ILLUSTRATIVE',
+          engineeringFunction:
+            'Illuminates each switch well individually with 24-bit per-key RGB effects and layer-indicator colors.',
+          workingPrinciple:
+            'Integrated constant-current shift registers inside each 4-pin SMD package daisy-chain 800 kHz digital serial PWM frames across all 67 LEDs.',
+          connectedTo:
+            'Flush-mounted south of each switch socket on the main PCB top surface.',
+          engineeringImportance:
+            'South-facing LED placement prevents thick Cherry-profile keycaps from colliding with switch housings on R3 rows.',
+          realWorldApplications: ['Addressable key backlighting', 'Layer & Caps-Lock status halos'],
+          engineeringExplanation:
+            'Reverse-mounted SMD emitters sit flush inside the PCB cutout so translucent switch housings glow evenly upward.',
+          failureModes: [
+            'Failed serial diode breaking downstream color chain for subsequent keys',
+            'High 5V current draw dimming brightness on long unpowered USB hubs',
+          ],
+          technicalFacts: ['South-facing orientation eliminates Cherry-profile keycap interference'],
+          teardownStepNote: 'Inspect the 67 south-facing surface-mount RGB LED packages along the top PCB surface.',
+          specs: [
+            { label: 'LED Count', value: '67 Addressable Per-Key', basis: 'Verified Standard' },
+            { label: 'Orientation', value: 'South-Facing Flush SMD', basis: 'Illustrative Representation' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, 0.22, 0.22),
+        factory
+      )
+    );
+  }
+
+  // 12. USB Port and Connector (Daughterboard + JST Harness)
+  {
+    const group = new THREE.Group();
+    group.position.set(-0.9, -0.08, -0.52);
+
+    const dbPcb = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.45, 0.025, 0.24)),
+      factory.mattePlastic(0x090d16, 0.45)
+    );
+    group.add(dbPcb);
+
+    const usbShell = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.07, 0.2)),
+      factory.metal(0xdbeafe, 0.18, 0.94)
+    );
+    usbShell.position.set(0, 0.04, -0.05);
+    group.add(usbShell);
+
+    const jstWire = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.015, 0.015, 0.36, 10)),
+      factory.mattePlastic(0xf8fafc, 0.6)
+    );
+    jstWire.rotation.x = Math.PI / 2;
+    jstWire.position.set(0.14, 0.03, 0.22);
+    group.add(jstWire);
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-usbc-db',
+          layerIndex: 12,
+          name: 'Unified USB-C Daughterboard & JST Harness',
+          category: 'Modular I/O',
+          parentAssembly: 'Bottom Chassis',
+          material: 'Unified S02 FR-4 Daughterboard + Stainless USB-C + 4-Pin JST-SH',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Decouples the rear USB-C port from the suspended gasket PCB so cable tugs never restrict typing flex or snap solder pads.',
+          workingPrinciple:
+            'A 4-wire JST-SH harness carries VBUS, D+, D-, and Ground from the rigidly screwed bottom-case daughterboard to the floating main PCB.',
+          connectedTo:
+            'Bolts inside a recessed rear pocket on the bottom case and plugs into the underside of the main PCB.',
+          engineeringImportance:
+            'Includes TVS ESD diode protection and keeps the rear USB port stationary even as the gasket plate bounces 2 mm.',
+          realWorldApplications: ['Decoupled gasket-mount port bays', 'ESD-hardened USB interfaces'],
+          engineeringExplanation:
+            'Using the community-standard Unified Daughterboard mounting pattern guarantees drop-in repairability.',
+          failureModes: [
+            'Pinched 4-pin JST cable during bottom case closure',
+            'Pulled JST crimps from yanking on wire leads instead of connector plug',
+          ],
+          technicalFacts: ['Standard 4-pin JST-SH 1.0 mm pitch flex harness'],
+          teardownStepNote: 'Unplug the 4-pin JST harness before lifting the PCB assembly clear of the bottom case.',
+          specs: [
+            { label: 'External Port', value: 'USB Type-C (5V / USB 2.0)', basis: 'Verified Standard' },
+            { label: 'Internal Link', value: '4-Pin JST-SH Harness', basis: 'Verified Standard' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(-0.35, -0.35, -0.45),
+        factory
+      )
+    );
+  }
+
+  // 13. Sound-Dampening Foam
+  {
+    const group = new THREE.Group();
+    group.position.set(0, -0.02, 0);
+
+    const foamMat = factory.rubber(0x1f2937, 0.96);
+    const plateFoam = new THREE.Mesh(
+      createRoundedRectPlate(W - 0.4, 0.032, D - 0.36, 0.03, 0.002, 0.002),
+      foamMat
+    );
+    plateFoam.position.y = 0.095;
+    group.add(plateFoam);
+
+    const caseFoam = new THREE.Mesh(
+      createRoundedRectPlate(W - 0.44, 0.036, D - 0.4, 0.03, 0.002, 0.002),
+      factory.rubber(0x111827, 0.96)
+    );
+    caseFoam.position.y = -0.09;
+    group.add(caseFoam);
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-foam',
+          layerIndex: 13,
+          name: 'Poron Plate & Case Acoustic Dampening Foam',
+          category: 'Acoustic Tuning',
+          parentAssembly: 'Acoustic Stack',
+          material: '3.5 mm Die-Cut Open-Cell Poron Urethane + 2 mm Case Dampener',
+          accuracyTag: 'Approximate Dimension',
+          evidenceStatus: 'APPROXIMATE',
+          engineeringFunction:
+            'Absorbs high-frequency metallic case echoes and switch housing clack to leave a clean, warm acoustic profile.',
+          workingPrinciple:
+            'Open-cell polyurethane foam dissipates internal acoustic air pressure pulses into microscopic thermal friction while spacing plate-to-PCB alignment.',
+          connectedTo:
+            'Plate foam sits sandwiched between brass plate and PCB; case foam lines the aluminum tub floor.',
+          engineeringImportance:
+            'Prevents hollow chamber amplification without over-stiffening gasket suspension.',
+          realWorldApplications: ['Acoustic studio dampening liners', 'Precision vibration pads'],
+          engineeringExplanation:
+            'Pre-cut stabilizer cutouts keep large wire arms moving freely without snagging adjacent foam edges.',
+          failureModes: [
+            'Compressed flat spots near tight screws over many years',
+            'Static buildup around dry urethane sheets',
+          ],
+          technicalFacts: ['Micro-cellular Poron maintains compression set resistance <5%'],
+          teardownStepNote: 'Peel away the upper Poron plate foam and lower fluted case foam layers.',
+          specs: [
+            { label: 'Layers', value: 'Plate Foam + Case Foam', basis: 'Illustrative Representation' },
+            { label: 'Thickness', value: '~3.5 mm / 2.0 mm Poron', basis: 'Approximate Dimension' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, -0.18, 0.32),
+        factory
+      )
+    );
+  }
+
+  // 14. Battery (Wireless Models)
+  {
+    const group = new THREE.Group();
+    group.position.set(0, -0.13, 0.05);
+
+    const battTex = createBatteryLabelTexture(
+      maxAnisotropy,
+      'DUAL Li-PO 3.7V',
+      '4,000 mAh · 14.8 Wh',
+      'WIRELESS MODEL PACK',
+      '#38bdf8'
+    );
+    const battMat = factory.texturedPbr(battTex, 0.42, 0.12);
+    for (const bx of [-0.95, 0.95]) {
+      const cell = new THREE.Mesh(
+        createRoundedRectPlate(1.25, 0.045, 0.56, 0.04, 0.004, 0.004),
+        battMat
+      );
+      cell.position.set(bx, 0, 0);
+      group.add(cell);
+    }
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-battery',
+          layerIndex: 14,
+          name: 'Dual Flat Li-Po Battery Pack (Wireless Models)',
+          category: 'Power Subsystem',
+          parentAssembly: 'Bottom Chassis (Wireless Variant)',
+          material: 'Dual Parallel 3.7V 2,000 mAh Li-Po Pouch Cells (4,000 mAh Total)',
+          accuracyTag: 'Approximate Dimension',
+          evidenceStatus: 'APPROXIMATE',
+          engineeringFunction:
+            'Powers wireless Bluetooth/2.4 GHz operation and per-key backlighting away from USB cables (optional in wired-only builds).',
+          workingPrinciple:
+            'Ultra-thin flat pouch cells nest inside milled recesses beneath the case foam and charge via the PCB BMS whenever USB-C is attached.',
+          connectedTo:
+            'Plugged into the 2-pin JST battery port on the underside of the PCB.',
+          engineeringImportance:
+            'Twin slim cells split capacity symmetrically so neither side protrudes into gasket travel clearance.',
+          realWorldApplications: ['Tri-mode wireless mechanical keyboards', 'Ultra-slim mobile electronics'],
+          engineeringExplanation:
+            'Ensure sufficient bottom clearance above battery pouches when modding with extra case foam to prevent cell compression.',
+          failureModes: [
+            'Lithium pouch swelling if compressed by thick aftermarket tape/foam',
+            'Capacity drop when RGB lighting runs continuously at 100%',
+          ],
+          technicalFacts: ['Included in tri-mode wireless builds; omitted in wired-only QMK kits'],
+          teardownStepNote: 'Unplug the battery JST connector and lift both slim pouches from their milled pockets.',
+          specs: [
+            { label: 'Applicability', value: 'Wireless Models Optional', basis: 'Verified Standard' },
+            { label: 'Total Pack', value: '3.7 V ~4,000 mAh (14.8 Wh)', basis: 'Approximate Dimension' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, -0.58, 0.18),
+        factory
+      )
+    );
+  }
+
+  // 15. Wireless Module (Where Applicable)
+  {
+    const group = new THREE.Group();
+    group.position.set(1.25, -0.02, -0.35);
+
+    const rfCan = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.24, 0.032, 0.18)),
+      factory.metal(0xcbd5e1, 0.2, 0.94)
+    );
+    group.add(rfCan);
+
+    const toggle = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.14, 0.04, 0.08)),
+      factory.mattePlastic(0x0f172a, 0.45)
+    );
+    toggle.position.set(0.25, 0, -0.15);
+    group.add(toggle);
+
+    const ceramicAnt = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.08, 0.025, 0.04)),
+      factory.mattePlastic(0xf8fafc, 0.35)
+    );
+    ceramicAnt.position.set(-0.18, 0.01, -0.04);
+    group.add(ceramicAnt);
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-wireless-module',
+          layerIndex: 15,
+          name: '2.4 GHz / Bluetooth RF Module & Mode Switch',
+          category: 'Wireless RF',
+          parentAssembly: 'Main Electronics Stack (Wireless Variant)',
+          material: 'Shielded nRF52-Class SoC + Ceramic Chip Antenna + 3-Way Toggle',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Provides low-latency 2.4 GHz dongle links and multi-host Bluetooth 5.x pairing via a rear 3-position slide switch.',
+          workingPrinciple:
+            'A shielded RF front-end switches effortlessly between wired USB HID, low-latency 1000 Hz 2.4 GHz RF, and 3-slot BLE profiles.',
+          connectedTo:
+            'Mounted in a cutout clear of the aluminum frame or paired with a rear RF window.',
+          engineeringImportance:
+            'Routing the ceramic antenna beside non-conductive badge windows avoids Faraday cage signal loss inside CNC aluminum.',
+          realWorldApplications: ['Multi-host wireless workstations', 'Low-latency 2.4G gaming peripherals'],
+          engineeringExplanation:
+            'Metal keyboard cases block radio waves, so wireless designs require either rear RF windows or ceramic edge placement.',
+          failureModes: [
+            'Broken physical 3-position slide switch lever from misaligned assembly',
+            'Short-range Bluetooth dropouts if aluminum window shields antenna',
+          ],
+          technicalFacts: ['Included on wireless configurations; wired-only editions use direct USB MCU'],
+          teardownStepNote: 'Check the shielded RF radio module and align the 3-way BT/USB/2.4G slide toggle.',
+          specs: [
+            { label: 'Applicability', value: 'Wireless Models Optional', basis: 'Verified Standard' },
+            { label: 'Protocols', value: 'BLE 5.x + 2.4 GHz ISM', basis: 'Verified Standard' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0.65, -0.35, -0.35),
+        factory
+      )
+    );
+  }
+
+  // 16. Feet and Screws
+  {
+    const group = new THREE.Group();
+    group.position.set(0, -0.22, 0);
+
+    const footMat = factory.rubber(0x090b10, 0.94);
+    const footGeo = factory.trackDisposable(new THREE.CylinderGeometry(0.11, 0.12, 0.035, 18));
+    const feet: InstanceTransform[] = [
+      { x: -1.78, y: -0.09, z: -0.56 },
+      { x: 1.78, y: -0.09, z: -0.56 },
+      { x: -1.78, y: -0.09, z: 0.56 },
+      { x: 1.78, y: -0.09, z: 0.56 },
+    ];
+    group.add(buildInstancedMesh(footGeo, footMat, feet));
+
+    const gasketGeo = factory.trackDisposable(new THREE.BoxGeometry(0.24, 0.03, 0.04));
+    const gasketMat = factory.rubber(0x38bdf8, 0.85);
+    const gaskets: InstanceTransform[] = [];
+    for (const gx of [-1.45, -0.5, 0.5, 1.45]) {
+      gaskets.push({ x: gx, y: 0.25, z: -0.62 });
+      gaskets.push({ x: gx, y: 0.25, z: 0.62 });
+    }
+    group.add(buildInstancedMesh(gasketGeo, gasketMat, gaskets));
+
+    const screwGeo = factory.trackDisposable(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 8));
+    const screwMat = factory.metal(0xe2e8f0, 0.2, 0.95);
+    const screws: InstanceTransform[] = [];
+    for (const sx of [-1.72, -0.86, 0, 0.86, 1.72]) {
+      screws.push({ x: sx, y: -0.08, z: -0.62 });
+      screws.push({ x: sx, y: -0.08, z: 0.62 });
+    }
+    group.add(buildInstancedMesh(screwGeo, screwMat, screws));
+
+    parts.push(
+      finalizePart(
+        {
+          id: 'kbd-feet-screws',
+          layerIndex: 16,
+          name: 'Silicone Feet, Poron Gaskets & M2.5 Fasteners',
+          category: 'Suspension & Fasteners',
+          parentAssembly: 'Chassis Hardware',
+          material: 'Molded Silicone Bumpons + 8× Poron Gaskets + 10× M2.5 Hex Screws',
+          accuracyTag: 'Verified Standard',
+          evidenceStatus: 'VERIFIED',
+          engineeringFunction:
+            'Anchors the heavy aluminum chassis to desk surfaces, provides compliant gasket suspension, and secures both outer CNC shells.',
+          workingPrinciple:
+            'Recessed high-friction silicone feet keep the board immovable under fast typing; Poron perimeter strips isolate plate vibrations.',
+          connectedTo:
+            'Feet seat into bottom-case pockets; M2.5 screws thread upward from bottom recesses into the top bezel.',
+          engineeringImportance:
+            'Recessing silicone pads and fasteners maintains clean bottom aesthetics and prevents sliding.',
+          realWorldApplications: ['Vibration-isolated desktop hardware', 'Precision M2.5 metric fasteners'],
+          engineeringExplanation:
+            'Peeling back concealed bumpons or inspecting perimeter hex recesses reveals the 10 M2.5 assembly screws.',
+          failureModes: [
+            'Rounded M2.5 hex sockets from mismatched imperial Allen keys',
+            'Lost silicone bumpons sliding off over time',
+          ],
+          technicalFacts: ['8 Poron gasket strips suspend the plate completely free of rigid metal screws'],
+          teardownStepNote: 'Remove the 4 silicone bumpons and 10 M2.5 hex fasteners clamping the two aluminum shells.',
+          specs: [
+            { label: 'Chassis Screws', value: '10× M2.5 Hex Metric', basis: 'Verified Standard' },
+            { label: 'Suspension', value: '8× Poron Perimeter Gaskets', basis: 'Illustrative Representation' },
+          ],
+          isShell: false,
+        },
+        group,
+        new THREE.Vector3(0, -0.82, 0),
+        factory
+      )
+    );
   }
 
   return {
     id: 'keyboard',
     name: 'Mechanical Keyboard',
-    subtitle: '65% Gasket-Mount Hot-Swap Studio',
+    subtitle: '16 Component Groups · 67 Hot-Swap Switches · Gasket Mount & Brass Weight',
     classification: {
-      modelClass: '65% Custom Gasket-Mount Mechanical Keyboard',
-      representationNotice: 'Illustrative MX hot-swap switch matrix & gasket-isolated aluminum build',
-      approximateDimensions: 'Chassis ~318 × 114 × 32 mm (6.5° Slope)',
-      verifiedStandards: 'Cherry MX Footprint · Kailh Hot-Swap · QMK/VIA 1 kHz NKRO · 6063 Aluminum + C260 Brass',
-      illustrativeNote: 'Switch count matches full 67-key 65% ANSI layout with instanced springs/stems/sockets',
+      modelClass: '65% Gasket-Mount Wireless/Wired Mechanical Keyboard',
+      representationNotice: '16 separately selectable keycap, switch, acoustic, PCB, and CNC chassis groups.',
+      approximateDimensions: 'Representative ~315 × 114 × 32 mm 65% mechanical footprint.',
+      verifiedStandards: '19.05 mm Unit Grid Pitch, 14 × 14 mm MX Cutout, 1.5 mm Plate, 1.6 mm PCB, USB Type-C, M2.5 Metric.',
+      illustrativeNote: 'Battery and RF module groups represent tri-mode wireless models (optional on wired-only QMK kits).',
     },
     root,
     parts,
-    defaultCameraPosition: new THREE.Vector3(3.35, 3.85, 4.1),
-    defaultCameraTarget: new THREE.Vector3(0, 1.98, 0),
+    defaultCameraPosition: new THREE.Vector3(3.6, 3.3, 4.15),
+    defaultCameraTarget: new THREE.Vector3(0, 1.85, 0),
     dispose: () => factory.disposeAll(),
   };
 }

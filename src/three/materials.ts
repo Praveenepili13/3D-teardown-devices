@@ -212,5 +212,6 @@ export function finalizePart(
     currentExplode: 0,
     overrideExplode: null,
     currentOpacityFactor: 1,
+    visible: true,
   };
 }

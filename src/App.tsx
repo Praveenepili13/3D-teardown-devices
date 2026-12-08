@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { BottomControlDock } from './components/BottomControlDock';
 import { CATALOG_DEVICES, DeviceCatalog } from './components/DeviceCatalog';
 import { InspectorPanel } from './components/InspectorPanel';
+import { LayerExplorerPanel } from './components/LayerExplorerPanel';
+import { ReferenceViewsModal } from './components/ReferenceViewsModal';
 import { TopDeviceBar } from './components/TopDeviceBar';
 import { TeardownStage } from './three/TeardownStage';
 import type {
@@ -35,6 +38,12 @@ export default function App() {
   const [isolatedPartId, setIsolatedPartId] = useState<string | null>(null);
   const [watchRunning, setWatchRunning] = useState(true);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [layerPanelOpen, setLayerPanelOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1180 : false
+  );
+  const [refViewsOpen, setRefViewsOpen] = useState(false);
+  const [loadingDevice, setLoadingDevice] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
   // Step-by-Step Guided Teardown Playback State
@@ -63,6 +72,11 @@ export default function App() {
         setDeviceClassification(classification);
         setTeardownStep(0);
         setTeardownPlaying(false);
+        setLoadError(null);
+      },
+      onLoadingChange: (loading, error) => {
+        setLoadingDevice(loading);
+        setLoadError(error ?? null);
       },
       onPartsChanged: (statuses) => {
         setPartStatuses(statuses);
@@ -76,7 +90,7 @@ export default function App() {
     });
 
     stageRef.current = stage;
-    stage.loadDevice(activeDevice);
+    void stage.loadDevice(activeDevice);
     stage.setXrayMode(xrayMode);
     stage.setWatchMovementRunning(watchRunning);
 
@@ -121,11 +135,7 @@ export default function App() {
     setIsolatedPartId(null);
     stageRef.current?.setIsolatePart(null);
 
-    if (teardownStep >= deviceParts.length) {
-      setTeardownStep(1);
-      stageRef.current?.setExplodeSequenceCount(1);
-      setTeardownPlaying(true);
-    } else if (teardownStep === 0) {
+    if (teardownStep >= deviceParts.length || teardownStep === 0) {
       setTeardownStep(1);
       stageRef.current?.setExplodeSequenceCount(1);
       setTeardownPlaying(true);
@@ -169,6 +179,8 @@ export default function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'h' || e.key === 'H') {
         setDockCollapsed((prev) => !prev);
+      } else if (e.key === 'Escape' && refViewsOpen) {
+        setRefViewsOpen(false);
       } else if (e.key === 'Escape' && isolatedPartId) {
         setIsolatedPartId(null);
         stageRef.current?.setIsolatePart(null);
@@ -200,6 +212,7 @@ export default function App() {
   }, [
     activeView,
     isolatedPartId,
+    refViewsOpen,
     handleToggleTeardownPlay,
     handleNextTeardownStep,
     handlePrevTeardownStep,
@@ -214,6 +227,7 @@ export default function App() {
     setSelectedPart(null);
     setHoveredPart(null);
     setXrayMode(false);
+    setRefViewsOpen(false);
     setActiveView('studio');
   }, []);
 
@@ -225,6 +239,7 @@ export default function App() {
     setTeardownStep(0);
     setTeardownPlaying(false);
     setXrayMode(false);
+    setRefViewsOpen(false);
     setActiveView('catalog');
   }, []);
 
@@ -236,7 +251,8 @@ export default function App() {
     setIsolatedPartId(null);
     setSelectedPart(null);
     setHoveredPart(null);
-    stageRef.current?.loadDevice(id);
+    setRefViewsOpen(false);
+    void stageRef.current?.loadDevice(id);
   }, []);
 
   const handleExplodeChange = useCallback((val: number) => {
@@ -307,6 +323,21 @@ export default function App() {
     [isolatedPartId]
   );
 
+  const handleTogglePartVisibility = useCallback((partId: string, nextVisible: boolean) => {
+    stageRef.current?.setPartVisibility(partId, nextVisible);
+  }, []);
+
+  const handleShowAllParts = useCallback(() => {
+    stageRef.current?.showAllParts();
+  }, []);
+
+  const handleJumpToPartFromRef = useCallback((partId: string) => {
+    stageRef.current?.setGlobalExplode(0.85);
+    setExplodeValue(0.85);
+    stageRef.current?.selectPartById(partId);
+    stageRef.current?.focusPartById(partId);
+  }, []);
+
   const handleStepPart = useCallback(
     (direction: -1 | 1) => {
       if (!selectedPart || deviceParts.length === 0) return;
@@ -363,9 +394,60 @@ export default function App() {
         onSelectDevice={handleSelectDeviceInStudio}
         onBackToCatalog={handleBackToCatalog}
         partCount={deviceParts.length}
+        layerPanelOpen={layerPanelOpen}
+        onToggleLayerPanel={() => setLayerPanelOpen((prev) => !prev)}
+        onOpenReferenceViews={() => setRefViewsOpen(true)}
         hasSelection={selectedPart !== null}
         onToggleInspector={handleToggleInspector}
       />
+
+      {/* Left 16-Layer Explorer Drawer */}
+      {layerPanelOpen && deviceParts.length > 0 && !loadingDevice && (
+        <LayerExplorerPanel
+          deviceName={activeDeviceName}
+          parts={deviceParts}
+          statuses={partStatuses}
+          selectedPartId={selectedPart?.id ?? null}
+          explodeValue={explodeValue}
+          onSelectPartId={handleSelectPartId}
+          onFocusPart={handleFocusPart}
+          onTogglePartVisibility={handleTogglePartVisibility}
+          onShowAllParts={handleShowAllParts}
+          onSetExplodePreset={handleExplodeChange}
+          onClose={() => setLayerPanelOpen(false)}
+        />
+      )}
+
+      {/* Loading Spinner Overlay */}
+      {loadingDevice && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0e14]/85 text-slate-200 pointer-events-none">
+          <div className="flex items-center gap-3 px-5 py-3.5 rounded-xl bg-[#121620] border border-white/10 shadow-2xl">
+            <Loader2 className="w-5 h-5 text-sky-400 animate-spin" aria-hidden="true" />
+            <span className="text-xs font-medium text-slate-100">
+              Loading {activeDeviceName} 3D Assembly...
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Device Load Error Fallback */}
+      {loadError && !loadingDevice && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0e14]/90 text-slate-200 p-6">
+          <div className="max-w-sm text-center space-y-3 border border-amber-400/30 rounded-xl p-6 bg-[#121620]">
+            <h2 className="font-display text-base font-semibold text-amber-300">
+              Device Load Failed
+            </h2>
+            <p className="text-xs text-slate-400">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void stageRef.current?.loadDevice(activeDevice)}
+              className="px-4 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 hover:bg-sky-400 transition-colors cursor-pointer"
+            >
+              Retry Load
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* WebGL Context Loss Fallback */}
       {contextLost && (
@@ -430,6 +512,16 @@ export default function App() {
           onToggleIsolate={handleToggleIsolate}
           onStepPart={handleStepPart}
           onClose={handleCloseInspector}
+        />
+      )}
+
+      {/* Reference Sheets & Multi-Angle Modal */}
+      {refViewsOpen && (
+        <ReferenceViewsModal
+          deviceId={activeDevice}
+          deviceName={activeDeviceName}
+          onJumpToPart={handleJumpToPartFromRef}
+          onClose={() => setRefViewsOpen(false)}
         />
       )}
 

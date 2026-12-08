@@ -50,6 +50,7 @@ async function startServer() {
       componentName?: string;
       componentMaterial?: string;
       componentFunction?: string;
+      explanationLevel?: 'beginner' | 'advanced';
       question?: string;
     };
 
@@ -59,11 +60,14 @@ async function startServer() {
       return;
     }
 
+    const isAdvanced = body.explanationLevel === 'advanced';
     const systemInstruction = [
       'You are a senior hardware reliability and teardown engineer inside an interactive 3D engineering laboratory.',
-      'Answer concisely in 2–4 crisp, accurate sentences.',
+      isAdvanced
+        ? 'Explanation mode: ADVANCED ENGINEERING. Use precise mechanical, thermal, RF, electrical, and materials-science terminology (signal integrity, power delivery rails, tolerances, failure physics) in 3–5 crisp sentences.'
+        : 'Explanation mode: BEGINNER-FRIENDLY. Explain clearly in plain everyday English with a helpful real-world analogy and zero jargon walls in 2–4 concise sentences.',
       'Explicitly distinguish verified physical/interface standards from illustrative or approximate dimensions whenever asked for exact specifications.',
-      'Do not fabricate exact proprietary part numbers unless generally documented for that standard.',
+      'Do not fabricate exact proprietary IC part numbers unless generally documented for that standard.',
     ].join(' ');
 
     const prompt = [
@@ -71,6 +75,7 @@ async function startServer() {
       `Selected Component: ${body.componentName || 'General Assembly'}`,
       `Material: ${body.componentMaterial || 'Engineering composite'}`,
       `Function: ${body.componentFunction || 'Structural and electrical integration'}`,
+      `Mode: ${isAdvanced ? 'Advanced Engineering' : 'Beginner Friendly'}`,
       `User Question: ${question}`,
     ].join('\n');
 
@@ -92,8 +97,11 @@ async function startServer() {
 
       res.json({ answer });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Upstream Gemini API error';
-      res.status(500).json({ error: message });
+      const raw = err instanceof Error ? err.message : '';
+      const friendly = /503|UNAVAILABLE|high demand/i.test(raw)
+        ? 'The AI engineering assistant is temporarily busy due to high demand. Please retry in a moment.'
+        : 'Unable to complete the AI engineering query right now. Please try again.';
+      res.status(503).json({ error: friendly });
     }
   });
 

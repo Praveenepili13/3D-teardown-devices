@@ -12,7 +12,13 @@ import {
   X,
 } from 'lucide-react';
 import { renderComponentCloseup } from '../three/thumbnailRenderer';
-import type { ComponentMeta, DeviceClassification, DeviceId } from '../types/teardown';
+import {
+  toEvidenceStatus,
+  type ComponentMeta,
+  type DeviceClassification,
+  type DeviceId,
+  type EvidenceStatus,
+} from '../types/teardown';
 
 interface InspectorPanelProps {
   deviceId: DeviceId;
@@ -28,6 +34,16 @@ interface InspectorPanelProps {
   onToggleIsolate: () => void;
   onStepPart: (direction: -1 | 1) => void;
   onClose: () => void;
+}
+
+function getEvidenceBadgeClass(status: EvidenceStatus): string {
+  if (status === 'VERIFIED') {
+    return 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30';
+  }
+  if (status === 'APPROXIMATE') {
+    return 'bg-sky-500/15 text-sky-300 border-sky-400/30';
+  }
+  return 'bg-amber-500/15 text-amber-300 border-amber-400/30';
 }
 
 export function InspectorPanel({
@@ -48,6 +64,7 @@ export function InspectorPanel({
   const totalParts = allParts.length;
   const [closeupUrl, setCloseupUrl] = useState<string | null>(null);
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [explanationLevel, setExplanationLevel] = useState<'beginner' | 'advanced'>('beginner');
   const [question, setQuestion] = useState('');
   const [tutorAnswer, setTutorAnswer] = useState<string | null>(null);
   const [tutorError, setTutorError] = useState<string | null>(null);
@@ -89,6 +106,7 @@ export function InspectorPanel({
           componentName: part.name,
           componentMaterial: part.material,
           componentFunction: part.engineeringFunction,
+          explanationLevel,
           question: trimmed,
         }),
       });
@@ -107,26 +125,38 @@ export function InspectorPanel({
     }
   };
 
+  const partEvidence = toEvidenceStatus(part.accuracyTag, part.evidenceStatus);
+  const parentAssembly = part.parentAssembly || `${deviceName} · ${part.category}`;
+  const realWorldApps =
+    part.realWorldApplications && part.realWorldApplications.length > 0
+      ? part.realWorldApplications
+      : [`${deviceName} ${part.category.toLowerCase()} subsystem`, 'Serviceability & reliability engineering'];
+  const explanationText =
+    part.engineeringExplanation ||
+    part.engineeringImportance ||
+    part.engineeringFunction;
+
   return (
     <aside
       aria-label="Component Inspector"
-      className="fixed right-3 sm:right-6 top-[60px] sm:top-[68px] z-20 w-[min(390px,calc(100vw-24px))] bg-[#121620]/96 border border-white/10 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-205px)] sm:max-h-[calc(100vh-195px)]"
+      className="fixed right-3 sm:right-6 top-[60px] sm:top-[68px] z-20 w-[min(400px,calc(100vw-24px))] bg-[#121620]/96 border border-white/10 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-210px)] sm:max-h-[calc(100vh-198px)]"
     >
-      {/* 1. Header: Layer Index · Category · Component Name · Accuracy Tag */}
+      {/* 1. Header: Layer Index · Parent Assembly · Component Name · Evidence Status */}
       <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-3 border-b border-white/10 shrink-0">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mb-1">
             <span className="font-mono-tabular text-sky-300">
-              Layer {part.layerIndex} of {totalParts}
+              Layer {String(part.layerIndex).padStart(2, '0')} / {totalParts}
             </span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{part.category}</span>
-            {part.accuracyTag && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-amber-300/90">{part.accuracyTag}</span>
-              </>
-            )}
+            <span
+              className={`font-mono-tabular text-[10px] px-1.5 py-0.5 rounded border ${getEvidenceBadgeClass(
+                partEvidence
+              )}`}
+            >
+              {partEvidence}
+            </span>
           </div>
           <h2 className="font-display text-base font-semibold text-slate-50 leading-snug">
             {part.name}
@@ -167,7 +197,7 @@ export function InspectorPanel({
 
       {/* Scrollable 9-Field Engineering Dossier */}
       <div className="px-4 py-3.5 space-y-3.5 overflow-y-auto flex-1">
-        {/* 2. Live 3D Close-Up Image + Focus Camera */}
+        {/* Live 3D Close-Up Image + Focus Camera */}
         <div className="relative rounded-lg overflow-hidden border border-white/10 bg-[#0b0f17] aspect-[16/9] flex items-center justify-center">
           {closeupUrl ? (
             <img
@@ -217,50 +247,97 @@ export function InspectorPanel({
           </button>
         </div>
 
-        {/* 3. Function */}
+        {/* 1. Engineering Function */}
         <div>
-          <div className="text-[11px] font-medium text-slate-400 mb-0.5">Engineering Function</div>
+          <div className="text-[11px] font-medium text-slate-400 mb-0.5">1. Engineering Function</div>
           <p className="text-xs leading-relaxed text-slate-200">{part.engineeringFunction}</p>
         </div>
 
-        {/* 4. Working Principle */}
+        {/* 2. Working Principle */}
         {part.workingPrinciple && (
           <div className="pt-2.5 border-t border-white/10">
-            <div className="text-[11px] font-medium text-slate-400 mb-0.5">Working Principle</div>
+            <div className="text-[11px] font-medium text-slate-400 mb-0.5">2. Working Principle</div>
             <p className="text-xs leading-relaxed text-slate-300">{part.workingPrinciple}</p>
           </div>
         )}
 
-        {/* 5. Material Composition */}
+        {/* 3. Material Composition */}
         <div className="pt-2.5 border-t border-white/10">
-          <div className="text-[11px] font-medium text-slate-400 mb-0.5">Material Composition</div>
+          <div className="text-[11px] font-medium text-slate-400 mb-0.5">3. Material Composition</div>
           <div className="text-xs font-medium text-slate-100">{part.material}</div>
         </div>
 
-        {/* 6. Connections with Other Components */}
-        {part.connectedTo && (
-          <div className="pt-2.5 border-t border-white/10">
-            <div className="text-[11px] font-medium text-slate-400 mb-0.5">
-              Interfaces &amp; Connections
-            </div>
+        {/* 4. Parent Assembly & Connections */}
+        <div className="pt-2.5 border-t border-white/10 space-y-1">
+          <div className="text-[11px] font-medium text-slate-400">
+            4. Connections &amp; Parent Assembly
+          </div>
+          <div className="text-xs font-medium text-sky-300">Parent: {parentAssembly}</div>
+          {part.connectedTo && (
             <p className="text-xs leading-relaxed text-slate-300">{part.connectedTo}</p>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* 7. Engineering Importance */}
-        {part.engineeringImportance && (
-          <div className="pt-2.5 border-t border-white/10">
-            <div className="text-[11px] font-medium text-slate-400 mb-0.5">
-              Importance in Operation
-            </div>
-            <p className="text-xs leading-relaxed text-slate-300">{part.engineeringImportance}</p>
+        {/* 5. Engineering Specifications with Truthfulness Labels */}
+        <div className="pt-2.5 border-t border-white/10 space-y-2">
+          <div className="text-[11px] font-medium text-slate-400">
+            5. Specifications (Truthfulness Labeled)
           </div>
-        )}
+          <dl className="space-y-1.5">
+            {part.specs.map((spec) => {
+              const status = toEvidenceStatus(spec.basis, part.evidenceStatus);
+              return (
+                <div key={spec.label} className="flex items-start justify-between gap-3 text-xs">
+                  <dt className="text-slate-400 shrink-0">{spec.label}</dt>
+                  <dd className="font-mono-tabular text-slate-100 font-medium text-right">
+                    <span>{spec.value}</span>
+                    <span
+                      className={`ml-1.5 inline-block px-1 py-0.2 rounded text-[9px] font-sans border ${getEvidenceBadgeClass(
+                        status
+                      )}`}
+                    >
+                      {status}
+                    </span>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+
+        {/* 6. Real-World Applications */}
+        <div className="pt-2.5 border-t border-white/10">
+          <div className="text-[11px] font-medium text-slate-400 mb-1">6. Real-World Applications</div>
+          <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+            {realWorldApps.map((app) => (
+              <li key={app} className="leading-snug">
+                {app}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* 7. Engineering Explanation & Technical Notes */}
+        <div className="pt-2.5 border-t border-white/10 space-y-1.5">
+          <div className="text-[11px] font-medium text-slate-400">
+            7. Engineering Explanation &amp; Design Rationale
+          </div>
+          <p className="text-xs leading-relaxed text-slate-300">{explanationText}</p>
+          {part.technicalFacts && part.technicalFacts.length > 0 && (
+            <ul className="space-y-1 text-xs text-slate-400 list-disc pl-4 pt-1">
+              {part.technicalFacts.map((fact) => (
+                <li key={fact} className="leading-snug">
+                  {fact}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         {/* 8. Common Failure Modes */}
         {part.failureModes && part.failureModes.length > 0 && (
           <div className="pt-2.5 border-t border-white/10">
-            <div className="text-[11px] font-medium text-slate-400 mb-1">Common Failure Modes</div>
+            <div className="text-[11px] font-medium text-slate-400 mb-1">8. Common Failure Modes</div>
             <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
               {part.failureModes.map((fm) => (
                 <li key={fm} className="leading-snug">
@@ -271,42 +348,7 @@ export function InspectorPanel({
           </div>
         )}
 
-        {/* 9. Technical Facts & Verified / Approximate Specifications */}
-        {part.technicalFacts && part.technicalFacts.length > 0 && (
-          <div className="pt-2.5 border-t border-white/10">
-            <div className="text-[11px] font-medium text-slate-400 mb-1">
-              Engineering Facts &amp; Notes
-            </div>
-            <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
-              {part.technicalFacts.map((fact) => (
-                <li key={fact} className="leading-snug">
-                  {fact}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="pt-2.5 border-t border-white/10 space-y-2">
-          <div className="text-[11px] font-medium text-slate-400">Reference Specifications</div>
-          <dl className="space-y-1.5">
-            {part.specs.map((spec) => (
-              <div key={spec.label} className="flex items-baseline justify-between gap-3 text-xs">
-                <dt className="text-slate-400 shrink-0">{spec.label}</dt>
-                <dd className="font-mono-tabular text-slate-100 font-medium text-right">
-                  {spec.value}
-                  {spec.basis && (
-                    <span className="block text-[10px] font-sans font-normal text-slate-500">
-                      {spec.basis}
-                    </span>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        {/* Optional Ask AI Engineering Tutor */}
+        {/* 9. Beginner vs. Advanced AI Hardware Engineering Tutor */}
         <div className="pt-2.5 border-t border-white/10">
           <button
             type="button"
@@ -315,7 +357,7 @@ export function InspectorPanel({
           >
             <span className="flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Ask Hardware Engineering Tutor</span>
+              <span>9. AI Hardware Engineering Tutor</span>
             </span>
             <ChevronDown
               className={`w-3.5 h-3.5 transition-transform ${tutorOpen ? 'rotate-180' : ''}`}
@@ -324,13 +366,39 @@ export function InspectorPanel({
           </button>
 
           {tutorOpen && (
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-2.5 space-y-2.5">
+              {/* Beginner / Advanced Segmented Toggle */}
+              <div className="flex items-center justify-between gap-2 p-1 rounded-lg bg-[#0b0e14] border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setExplanationLevel('beginner')}
+                  className={`flex-1 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                    explanationLevel === 'beginner'
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  Beginner-Friendly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExplanationLevel('advanced')}
+                  className={`flex-1 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                    explanationLevel === 'advanced'
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  Advanced Engineering
+                </button>
+              </div>
+
               <form onSubmit={handleAskTutor} className="flex items-center gap-1.5">
                 <input
                   type="text"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder={`Ask about ${part.name}...`}
+                  placeholder={`Ask (${explanationLevel}) about ${part.name}...`}
                   className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0b0e14] border border-white/15 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
                 />
                 <button

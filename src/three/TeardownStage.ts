@@ -11,14 +11,7 @@ import type {
   DeviceId,
   PartStatusSnapshot,
 } from '../types/teardown';
-import { buildCamera } from './devices/buildCamera';
-import { buildController } from './devices/buildController';
-import { buildDrone } from './devices/buildDrone';
-import { buildGpu } from './devices/buildGpu';
-import { buildKeyboard } from './devices/buildKeyboard';
-import { buildLaptop } from './devices/buildLaptop';
-import { buildSmartphone } from './devices/buildSmartphone';
-import { buildWatch } from './devices/buildWatch';
+import { loadBuiltDevice } from './deviceLoader';
 import { createContactShadowTexture } from './textures';
 
 export interface StageCallbacks {
@@ -31,6 +24,7 @@ export interface StageCallbacks {
   ) => void;
   onPartsChanged: (statuses: PartStatusSnapshot[]) => void;
   onContextLost: (lost: boolean) => void;
+  onLoadingChange?: (loading: boolean, error: string | null) => void;
 }
 
 const _vec3A = new THREE.Vector3();
@@ -60,6 +54,7 @@ export class TeardownStage {
   private contactMat!: THREE.MeshBasicMaterial;
 
   private currentDevice: BuiltDevice | null = null;
+  private loadToken = 0;
   private globalExplode = 0;
   private xrayMode = false;
   private selectedPartId: string | null = null;
@@ -424,77 +419,79 @@ export class TeardownStage {
     return target >= 0.5;
   }
 
-  private emitPartStatuses(): void {
-    if (!this.currentDevice) return;
-    this.callbacks.onPartsChanged(
-      this.currentDevice.parts.map((p) => ({
-        id: p.meta.id,
-        isExploded: this.isPartExploded(p),
-      }))
-    );
+  private formatPosition(v: THREE.Vector3): [number, number, number] {
+    return [
+      Number(v.x.toFixed(2)),
+      Number(v.y.toFixed(2)),
+      Number(v.z.toFixed(2)),
+    ];
   }
 
-  public loadDevice(deviceId: DeviceId): void {
+  private buildStatuses(): PartStatusSnapshot[] {
+    if (!this.currentDevice) return [];
+    return this.currentDevice.parts.map((p) => ({
+      id: p.meta.id,
+      isExploded: this.isPartExploded(p),
+      isVisible: p.visible,
+      position: this.formatPosition(p.group.position),
+    }));
+  }
+
+  private emitPartStatuses(): void {
+    if (!this.currentDevice) return;
+    this.callbacks.onPartsChanged(this.buildStatuses());
+  }
+
+  public async loadDevice(deviceId: DeviceId): Promise<void> {
+    const token = ++this.loadToken;
+    this.callbacks.onLoadingChange?.(true, null);
+
     if (this.currentDevice) {
       this.scene.remove(this.currentDevice.root);
       this.currentDevice.dispose();
       this.currentDevice = null;
+      this.requestRender();
     }
 
-    let built: BuiltDevice;
-    switch (deviceId) {
-      case 'smartphone':
-        built = buildSmartphone(this.isSoftwareGl, this.maxAnisotropy);
-        break;
-      case 'laptop':
-        built = buildLaptop(this.isSoftwareGl, this.maxAnisotropy);
-        break;
-      case 'watch':
-        built = buildWatch(this.isSoftwareGl, this.maxAnisotropy);
-        break;
-      case 'controller':
-        built = buildController(this.isSoftwareGl, this.maxAnisotropy);
-        break;
-      case 'drone':
-        built = buildDrone(this.isSoftwareGl, this.maxAnisotropy);
-        break;
-      case 'gpu':
-        built = buildGpu(this.isSoftwareGl, this.maxAnisotropy);
-        break;
-      case 'camera':
-        built = buildCamera(this.isSoftwareGl, this.maxAnisotropy);
-        break;
-      case 'keyboard':
-        built = buildKeyboard(this.isSoftwareGl, this.maxAnisotropy);
-        break;
+    try {
+      const built = await loadBuiltDevice(deviceId, this.isSoftwareGl, this.maxAnisotropy);
+      if (this.disposed || token !== this.loadToken) {
+        built.dispose();
+        return;
+      }
+
+      this.currentDevice = built;
+      this.selectedPartId = null;
+      this.hoveredPartId = null;
+      this.isolatedPartId = null;
+      this.globalExplode = 0;
+
+      this.scene.add(built.root);
+      if (!this.isSoftwareGl) {
+        this.renderer.compile(this.scene, this.camera);
+      }
+
+      this.camera.position.copy(built.defaultCameraPosition);
+      this.controls.target.copy(built.defaultCameraTarget);
+      this.controls.update();
+      this.camAnimating = false;
+
+      this.callbacks.onSelectPart(null, false);
+      this.callbacks.onHoverPart(null, false);
+      this.callbacks.onDeviceLoaded(
+        built.parts.map((p) => p.meta),
+        this.buildStatuses(),
+        built.classification
+      );
+      this.callbacks.onLoadingChange?.(false, null);
+
+      this.clock.getDelta();
+      this.requestRender();
+    } catch (err) {
+      if (this.disposed || token !== this.loadToken) return;
+      const msg = err instanceof Error ? err.message : 'Unable to construct 3D hardware model.';
+      this.callbacks.onLoadingChange?.(false, msg);
     }
-
-    this.currentDevice = built;
-    this.selectedPartId = null;
-    this.hoveredPartId = null;
-    this.isolatedPartId = null;
-    this.globalExplode = 0;
-
-    this.scene.add(built.root);
-    if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
-    }
-
-    this.camera.position.copy(built.defaultCameraPosition);
-    this.controls.target.copy(built.defaultCameraTarget);
-    this.controls.update();
-    this.camAnimating = false;
-
-    this.callbacks.onSelectPart(null, false);
-    this.callbacks.onHoverPart(null, false);
-    this.callbacks.onDeviceLoaded(
-      built.parts.map((p) => p.meta),
-      built.parts.map((p) => ({ id: p.meta.id, isExploded: false })),
-      built.classification
-    );
-
-    this.clock.getDelta();
-    this.requestRender();
   }
 
   public setGlobalExplode(value01: number): void {
@@ -615,6 +612,26 @@ export class TeardownStage {
     this.requestRender();
   }
 
+  public setPartVisibility(partId: string, visible: boolean): void {
+    const part = this.findPart(partId);
+    if (!part) return;
+    part.visible = visible;
+    if (!visible && this.isolatedPartId === partId) {
+      this.isolatedPartId = null;
+    }
+    this.emitPartStatuses();
+    this.requestRender();
+  }
+
+  public showAllParts(): void {
+    if (!this.currentDevice) return;
+    for (const part of this.currentDevice.parts) {
+      part.visible = true;
+    }
+    this.emitPartStatuses();
+    this.requestRender();
+  }
+
   public setWatchMovementRunning(running: boolean): void {
     this.watchRunning = running;
     this.clock.getDelta();
@@ -722,6 +739,7 @@ export class TeardownStage {
     }
 
     if (this.currentDevice) {
+      let positionsSettled = false;
       for (const part of this.currentDevice.parts) {
         const targetExplode =
           part.overrideExplode !== null ? part.overrideExplode : this.globalExplode;
@@ -729,8 +747,9 @@ export class TeardownStage {
         if (Math.abs(part.currentExplode - targetExplode) > 0.0008) {
           part.currentExplode = THREE.MathUtils.damp(part.currentExplode, targetExplode, 9.0, dt);
           needsMoreFrames = true;
-        } else {
+        } else if (part.currentExplode !== targetExplode) {
           part.currentExplode = targetExplode;
+          positionsSettled = true;
         }
 
         part.group.position
@@ -738,7 +757,9 @@ export class TeardownStage {
           .addScaledVector(part.explodeOffset, part.currentExplode);
 
         let targetOpacity = 1.0;
-        if (this.isolatedPartId) {
+        if (!part.visible) {
+          targetOpacity = 0.0;
+        } else if (this.isolatedPartId) {
           targetOpacity = part.meta.id === this.isolatedPartId ? 1.0 : 0.0;
         } else if (this.xrayMode && part.meta.isShell) {
           targetOpacity = 0.16;
@@ -756,7 +777,7 @@ export class TeardownStage {
           part.currentOpacityFactor = targetOpacity;
         }
 
-        part.group.visible = part.currentOpacityFactor > 0.015;
+        part.group.visible = part.visible && part.currentOpacityFactor > 0.015;
 
         const isSelected = this.selectedPartId === part.meta.id;
         const isHovered = this.hoveredPartId === part.meta.id;
@@ -824,6 +845,9 @@ export class TeardownStage {
           mech.update(this.elapsedMechanism, dt, true);
         }
         needsMoreFrames = true;
+      }
+      if (positionsSettled) {
+        this.emitPartStatuses();
       }
     }
 

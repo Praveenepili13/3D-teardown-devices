@@ -3,12 +3,19 @@ import type * as THREE from 'three';
 export type DeviceId =
   | 'smartphone'
   | 'laptop'
-  | 'watch'
-  | 'controller'
-  | 'drone'
-  | 'gpu'
+  | 'tablet'
+  | 'desktop'
+  | 'smartwatch'
   | 'camera'
-  | 'keyboard';
+  | 'earbuds'
+  | 'controller'
+  | 'router'
+  | 'printer3d'
+  | 'keyboard'
+  | 'speaker'
+  | 'watch'
+  | 'drone'
+  | 'gpu';
 
 export type CameraPresetId =
   | 'front'
@@ -24,6 +31,15 @@ export type AccuracyTag =
   | 'Approximate Dimension'
   | 'Illustrative Representation';
 
+export type EvidenceStatus = 'VERIFIED' | 'APPROXIMATE' | 'ILLUSTRATIVE';
+
+export function toEvidenceStatus(tag?: AccuracyTag, explicit?: EvidenceStatus): EvidenceStatus {
+  if (explicit) return explicit;
+  if (tag === 'Verified Standard') return 'VERIFIED';
+  if (tag === 'Approximate Dimension') return 'APPROXIMATE';
+  return 'ILLUSTRATIVE';
+}
+
 export interface ComponentSpec {
   label: string;
   value: string;
@@ -35,15 +51,19 @@ export interface ComponentMeta {
   layerIndex: number;
   name: string;
   category: string;
+  parentAssembly?: string;
   material: string;
   engineeringFunction: string;
   workingPrinciple?: string;
   connectedTo?: string;
   engineeringImportance?: string;
+  realWorldApplications?: string[];
+  engineeringExplanation?: string;
   failureModes?: string[];
   technicalFacts?: string[];
   teardownStepNote?: string;
   accuracyTag?: AccuracyTag;
+  evidenceStatus?: EvidenceStatus;
   specs: ComponentSpec[];
   isShell: boolean;
 }
@@ -79,6 +99,8 @@ export interface BuiltPart {
   overrideExplode: number | null;
   /** Current animated opacity multiplier 0..1 */
   currentOpacityFactor: number;
+  /** Individual visibility toggle controlled from Layer Explorer */
+  visible: boolean;
 }
 
 export interface AnimatedMechanism {
@@ -107,4 +129,6 @@ export interface DeviceSummary {
 export interface PartStatusSnapshot {
   id: string;
   isExploded: boolean;
+  isVisible: boolean;
+  position: [number, number, number];
 }
