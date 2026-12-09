@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createRoundedFrameGeometry,
   createRoundedRectPlate,
   type InstanceTransform,
 } from '../geometryHelpers';
@@ -26,20 +27,30 @@ export function buildRouter(
   // 1. Top Cover (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.24, 0);
+    group.position.set(0, 0.115, 0);
 
+    const shellMat = factory.mattePlastic(0x161a24, 0.45);
     const lid = new THREE.Mesh(
-      createRoundedRectPlate(W, 0.16, D, 0.14, 0.04, 0.03),
-      factory.mattePlastic(0x161a24, 0.45)
+      factory.trackDisposable(createRoundedRectPlate(W, 0.11, D, 0.14, 0.035, 0.025)),
+      shellMat
     );
     group.add(lid);
+
+    // Interlocking downward wrap skirt meeting bottom chassis flush at y = 0
+    const topSkirt = new THREE.Mesh(
+      factory.trackDisposable(createRoundedFrameGeometry(W, D, 0.14, 0.09, 0.13, 0.012, 0.01, 18)),
+      shellMat
+    );
+    topSkirt.rotation.x = Math.PI / 2;
+    topSkirt.position.y = -0.055;
+    group.add(topSkirt);
 
     const ventMat = factory.mattePlastic(0x090b10, 0.8);
     const vent = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(W - 0.8, 0.04, D - 0.9)),
       ventMat
     );
-    vent.position.y = 0.075;
+    vent.position.y = 0.052;
     group.add(vent);
 
     parts.push(
@@ -86,18 +97,28 @@ export function buildRouter(
   // 2. Bottom Cover / Base Chassis (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.22, 0);
+    group.position.set(0, -0.115, 0);
 
+    const baseMat = factory.mattePlastic(0x0f172a, 0.65);
     const base = new THREE.Mesh(
-      createRoundedRectPlate(W, 0.14, D, 0.14, 0.03, 0.03),
-      factory.mattePlastic(0x0f172a, 0.65)
+      factory.trackDisposable(createRoundedRectPlate(W, 0.11, D, 0.14, 0.03, 0.025)),
+      baseMat
     );
     group.add(base);
+
+    // Upward perimeter flange interlocking with top cover skirt at y = 0
+    const botSkirt = new THREE.Mesh(
+      factory.trackDisposable(createRoundedFrameGeometry(W, D, 0.14, 0.09, 0.13, 0.012, 0.01, 18)),
+      baseMat
+    );
+    botSkirt.rotation.x = Math.PI / 2;
+    botSkirt.position.y = 0.055;
+    group.add(botSkirt);
 
     const slotGeo = factory.trackDisposable(new THREE.BoxGeometry(0.14, 0.04, 0.72));
     const slots: InstanceTransform[] = [];
     for (let i = -4; i <= 4; i++) {
-      slots.push({ x: i * 0.24, y: -0.06, z: 0 });
+      slots.push({ x: i * 0.24, y: -0.045, z: 0 });
     }
     group.add(buildInstancedMesh(slotGeo, factory.mattePlastic(0x05070b, 0.9), slots));
 
@@ -145,21 +166,38 @@ export function buildRouter(
   // 3. External Antenna Shells (4 Articulated Blades)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.25, 0);
+    group.position.set(0, 0.12, 0);
 
     const bladeMat = factory.mattePlastic(0x161b26, 0.42);
+    const knuckleMat = factory.metal(0x334155, 0.35, 0.85);
     const antPositions: Array<[number, number, number]> = [
-      [-1.36, -0.58, -0.2],
-      [1.36, -0.58, 0.2],
-      [-0.85, -1.04, -0.1],
-      [0.85, -1.04, 0.1],
+      [-1.36, -0.58, -0.18],
+      [1.36, -0.58, 0.18],
+      [-0.85, -1.04, -0.08],
+      [0.85, -1.04, 0.08],
     ];
     for (const [ax, az, rz] of antPositions) {
-      const blade = new THREE.Mesh(
-        createRoundedRectPlate(0.14, 1.38, 0.08, 0.04, 0.01, 0.01),
+      // Swivel cylindrical hinge knuckle seated flush into router corner/edge
+      const knuckle = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.068, 0.068, 0.16, 16)),
+        knuckleMat
+      );
+      knuckle.rotation.z = Math.PI / 2;
+      knuckle.position.set(ax, -0.08, az);
+      group.add(knuckle);
+
+      const collar = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.062, 0.072, 0.14, 16)),
         bladeMat
       );
-      blade.position.set(ax, 0.55, az);
+      collar.position.set(ax, -0.04, az);
+      group.add(collar);
+
+      const blade = new THREE.Mesh(
+        factory.trackDisposable(createRoundedRectPlate(0.14, 1.38, 0.08, 0.04, 0.01, 0.01)),
+        bladeMat
+      );
+      blade.position.set(ax, 0.62, az);
       blade.rotation.z = rz;
       group.add(blade);
     }
@@ -208,29 +246,31 @@ export function buildRouter(
   // 4. Antenna Elements / Coaxial Feeders
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.25, 0);
+    group.position.set(0, 0.12, 0);
 
     const antPcbMat = factory.mattePlastic(0x064e3b, 0.45);
     const copperMat = factory.metal(0xd97706, 0.22, 0.94);
-    const antCoords: Array<[number, number]> = [
-      [-1.36, -0.58],
-      [1.36, -0.58],
-      [-0.85, -1.04],
-      [0.85, -1.04],
+    const antCoords: Array<[number, number, number]> = [
+      [-1.36, -0.58, -0.18],
+      [1.36, -0.58, 0.18],
+      [-0.85, -1.04, -0.08],
+      [0.85, -1.04, 0.08],
     ];
-    for (const [ax, az] of antCoords) {
+    for (const [ax, az, rz] of antCoords) {
       const strip = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.08, 1.15, 0.02)),
         antPcbMat
       );
-      strip.position.set(ax, 0.5, az);
+      strip.position.set(ax, 0.56, az);
+      strip.rotation.z = rz;
       group.add(strip);
 
       const radiator = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.04, 0.85, 0.024)),
         copperMat
       );
-      radiator.position.set(ax, 0.62, az);
+      radiator.position.set(ax, 0.68, az);
+      radiator.rotation.z = rz;
       group.add(radiator);
     }
 

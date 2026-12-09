@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createRoundedFrameGeometry,
   createRoundedRectPlate,
   createRoundedRectShape,
   type InstanceTransform,
@@ -30,13 +31,24 @@ export function buildTablet(
   // 1. Front Protective Glass (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.14);
+    group.position.set(0, 0, 0.122);
 
     const glass = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.04, H - 0.04, 0.022, 0.16, 0.008, 0.006),
+      factory.trackDisposable(
+        createRoundedRectPlate(W - 0.065, H - 0.065, 0.022, 0.145, 0.008, 0.006)
+      ),
       factory.glass(0xdbeafe, 0.24, 1.52)
     );
     group.add(glass);
+
+    const maskBorder = new THREE.Mesh(
+      factory.trackDisposable(
+        createRoundedFrameGeometry(W - 0.065, H - 0.065, 0.145, 0.06, 0.008, 0.002, 0.002, 16)
+      ),
+      factory.mattePlastic(0x05070b, 0.22)
+    );
+    maskBorder.position.z = -0.008;
+    group.add(maskBorder);
 
     parts.push(
       finalizePart(
@@ -82,7 +94,7 @@ export function buildTablet(
   // 2. Touch Digitizer
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.115);
+    group.position.set(0, 0, 0.1);
 
     const digiTex = createTouchDigitizerTexture(maxAnisotropy);
     const digi = new THREE.Mesh(
@@ -143,7 +155,7 @@ export function buildTablet(
   // 3. Display Panel
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.09);
+    group.position.set(0, 0, 0.078);
 
     const screenTex = createLaptopDisplayTexture(maxAnisotropy);
     const panel = new THREE.Mesh(
@@ -196,7 +208,7 @@ export function buildTablet(
   // 4. Display Backlight Assembly
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.068);
+    group.position.set(0, 0, 0.056);
 
     const diffuser = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(W - 0.2, H - 0.2, 0.016)),
@@ -255,7 +267,7 @@ export function buildTablet(
   // 5. Front Bezel / Perimeter Gasket
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.048);
+    group.position.set(0, 0, 0.038);
 
     const outer = createRoundedRectShape(W - 0.06, H - 0.06, 0.14);
     outer.holes.push(createRoundedRectShape(W - 0.24, H - 0.24, 0.06));
@@ -309,7 +321,7 @@ export function buildTablet(
   // 6. Structural Mid-Frame
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.015);
+    group.position.set(0, 0, 0.01);
 
     const frame = new THREE.Mesh(
       createRoundedRectPlate(W - 0.12, H - 0.12, 0.045, 0.12, 0.005, 0.005),
@@ -965,11 +977,35 @@ export function buildTablet(
     const group = new THREE.Group();
     group.position.set(0, 0, -0.075);
 
+    const shellMat = factory.metal(0x334155, 0.3, 0.92, 0.55);
     const aluShell = new THREE.Mesh(
-      createRoundedRectPlate(W, H, 0.055, 0.16, 0.015, 0.012),
-      factory.metal(0x334155, 0.3, 0.92, 0.55)
+      factory.trackDisposable(createRoundedRectPlate(W, H, 0.055, 0.16, 0.015, 0.012)),
+      shellMat
     );
     group.add(aluShell);
+
+    // Continuous CNC unibody perimeter sidewall tub meeting the front glass lip flush
+    const sideWallTub = new THREE.Mesh(
+      factory.trackDisposable(createRoundedFrameGeometry(W, H, 0.16, 0.062, 0.215, 0.012, 0.012, 18)),
+      shellMat
+    );
+    sideWallTub.position.z = 0.092;
+    group.add(sideWallTub);
+
+    // Quad speaker perimeter slots and dielectric antenna breaks
+    const ventMat = factory.mattePlastic(0x020617, 0.45);
+    for (const edgeY of [-H / 2 - 0.002, H / 2 + 0.002]) {
+      for (const baseX of [-0.95, 0.65]) {
+        for (let s = 0; s < 5; s++) {
+          const slot = new THREE.Mesh(
+            factory.trackDisposable(new THREE.CylinderGeometry(0.014, 0.014, 0.025, 8)),
+            ventMat
+          );
+          slot.position.set(baseX + s * 0.065, edgeY, 0.09);
+          group.add(slot);
+        }
+      }
+    }
 
     const pogoMat = factory.metal(0xfbbf24, 0.18, 0.96);
     for (let i = -1; i <= 1; i++) {

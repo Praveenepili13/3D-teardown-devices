@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createRoundedFrameGeometry,
   createRoundedRectPlate,
   createRoundedRectShape,
   type InstanceTransform,
@@ -30,9 +31,11 @@ export function buildSmartphone(
   // 1. Ceramic Cover Glass & TrueDepth Optics (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.16);
+    group.position.set(0, 0, 0.108);
 
-    const glassGeo = createRoundedRectPlate(W - 0.04, H - 0.04, 0.02, 0.2, 0.008, 0.005);
+    const glassGeo = factory.trackDisposable(
+      createRoundedRectPlate(W - 0.04, H - 0.04, 0.018, 0.2, 0.008, 0.005)
+    );
     group.add(new THREE.Mesh(glassGeo, factory.glass(0xdbeafe, 0.24, 1.52)));
 
     const outerShape = createRoundedRectShape(W - 0.04, H - 0.04, 0.2);
@@ -47,14 +50,14 @@ export function buildSmartphone(
     );
     bezelGeo.center();
     const bezelFrame = new THREE.Mesh(bezelGeo, factory.mattePlastic(0x05070b, 0.22));
-    bezelFrame.position.z = -0.008;
+    bezelFrame.position.z = -0.006;
     group.add(bezelFrame);
 
     const island = new THREE.Mesh(
-      createRoundedRectPlate(0.48, 0.105, 0.012, 0.05, 0.002, 0.002),
+      factory.trackDisposable(createRoundedRectPlate(0.48, 0.105, 0.012, 0.05, 0.002, 0.002)),
       factory.mattePlastic(0x030509, 0.18)
     );
-    island.position.set(0, H / 2 - 0.24, -0.006);
+    island.position.set(0, H / 2 - 0.24, -0.005);
     group.add(island);
 
     const opticMat = factory.metal(0x1d4ed8, 0.08, 0.45, 0);
@@ -69,7 +72,7 @@ export function buildSmartphone(
         opticMat
       );
       lens.rotation.x = Math.PI / 2;
-      lens.position.set(lx, H / 2 - 0.24, -0.006);
+      lens.position.set(lx, H / 2 - 0.24, -0.005);
       group.add(lens);
     }
 
@@ -81,14 +84,14 @@ export function buildSmartphone(
     group.add(grille);
 
     const gasketMat = factory.rubber(0x0f172a, 0.92);
-    for (const sx of [-W / 2 + 0.055, W / 2 - 0.055]) {
-      const strip = new THREE.Mesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.018, H - 0.34, 0.008)),
-        gasketMat
-      );
-      strip.position.set(sx, 0, -0.012);
-      group.add(strip);
-    }
+    const gasketRing = new THREE.Mesh(
+      factory.trackDisposable(
+        createRoundedFrameGeometry(W - 0.075, H - 0.075, 0.185, 0.026, 0.012, 0.002, 0.002, 16)
+      ),
+      gasketMat
+    );
+    gasketRing.position.z = -0.012;
+    group.add(gasketRing);
 
     parts.push(
       finalizePart(
@@ -135,7 +138,7 @@ export function buildSmartphone(
   // 2. Capacitive ITO Touch Digitizer Foil & Flex
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.132);
+    group.position.set(0, 0, 0.088);
 
     const itoTex = createTouchDigitizerTexture(maxAnisotropy);
     const itoMesh = new THREE.Mesh(
@@ -203,7 +206,7 @@ export function buildSmartphone(
   // 3. LTPO AMOLED Display Panel & COF Driver
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.1);
+    group.position.set(0, 0, 0.068);
 
     const oledTex = createOledScreenTexture(maxAnisotropy);
     group.add(
@@ -382,7 +385,7 @@ export function buildSmartphone(
   // 5. Graphite & Sintered Copper Vapor Chamber Thermal Shield
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.02, 0.065);
+    group.position.set(0, 0.02, 0.044);
 
     const copperMat = factory.metal(0xc26d2d, 0.24, 0.94, 0.6);
     const graphiteMat = factory.mattePlastic(0x1e293b, 0.42);
@@ -444,7 +447,7 @@ export function buildSmartphone(
   // 6. EMI Shielding Covers, Retention Brackets & M1.2 Torx Screws
   {
     const group = new THREE.Group();
-    group.position.set(-0.18, 0.22, 0.052);
+    group.position.set(-0.18, 0.22, 0.034);
 
     const shieldMat = factory.metal(0xcbd5e1, 0.22, 0.94, 0.4);
     const bracketMat = factory.metal(0x94a3b8, 0.2, 0.95);
@@ -534,7 +537,7 @@ export function buildSmartphone(
   // 7. 3nm Application Processor (SoC)
   {
     const group = new THREE.Group();
-    group.position.set(-0.3, 0.45, 0.036);
+    group.position.set(-0.3, 0.45, 0.022);
 
     const substrate = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.38, 0.38, 0.018)),
@@ -613,7 +616,7 @@ export function buildSmartphone(
   // 8. LPDDR5X RAM & UFS 4.0 Flash Storage Chips
   {
     const group = new THREE.Group();
-    group.position.set(-0.22, -0.14, 0.032);
+    group.position.set(-0.22, -0.14, 0.018);
 
     const icMat = factory.mattePlastic(0x090d14, 0.28);
     const labelGold = factory.metal(0xfbbf24, 0.25, 0.9);
@@ -917,7 +920,7 @@ export function buildSmartphone(
   // 11. L-Shaped Li-Ion Pouch Battery + Stretch-Release Tabs
   {
     const group = new THREE.Group();
-    group.position.set(0.14, -0.28, -0.025);
+    group.position.set(0.14, -0.28, -0.02);
 
     const batTex = createBatteryLabelTexture(
       maxAnisotropy,
@@ -1012,7 +1015,7 @@ export function buildSmartphone(
   // 12. USB-C Charging Port & Lower Sub-PCB
   {
     const group = new THREE.Group();
-    group.position.set(0, -1.48, -0.02);
+    group.position.set(0, -1.48, 0.0);
 
     const pcbTex = createPcbTexture(maxAnisotropy, '#0b2922', '#22745d', '#eab308');
     const subPcb = new THREE.Mesh(
@@ -1096,7 +1099,7 @@ export function buildSmartphone(
   // 13. Taptic Engine Linear Resonant Actuator (LRA)
   {
     const group = new THREE.Group();
-    group.position.set(-0.46, -1.24, 0.01);
+    group.position.set(-0.46, -1.24, 0.0);
 
     const lraBody = new THREE.Mesh(
       createRoundedRectPlate(0.56, 0.24, 0.085, 0.03, 0.005, 0.005),
@@ -1249,7 +1252,7 @@ export function buildSmartphone(
   // 15. 5G Antenna Modules, Coax Leads & Interconnect Flex Cables
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, -0.015);
+    group.position.set(0, 0, 0.0);
 
     const fpcMat = factory.mattePlastic(0xd97706, 0.42);
     const antMat = factory.metal(0x64748b, 0.3, 0.85);
@@ -1343,7 +1346,7 @@ export function buildSmartphone(
   // 16. Titanium Midframe Rails, Side Buttons & Bottom Ports (Structural Spine)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, -0.055);
+    group.position.set(0, 0, 0.0);
 
     const titaniumMat = factory.metal(0x64748b, 0.24, 0.94, 0.75);
     const alSpineMat = factory.metal(0x334155, 0.36, 0.85, 0.5);
@@ -1352,24 +1355,18 @@ export function buildSmartphone(
 
     // Structural aluminum spine + outer titanium rail ring
     group.add(
-      new THREE.Mesh(createRoundedRectPlate(W - 0.14, H - 0.14, 0.04, 0.18, 0.005, 0.005), alSpineMat)
+      new THREE.Mesh(
+        factory.trackDisposable(
+          createRoundedRectPlate(W - 0.14, H - 0.14, 0.038, 0.18, 0.005, 0.005)
+        ),
+        alSpineMat
+      )
     );
 
-    const railOuter = createRoundedRectShape(W, H, 0.22);
-    railOuter.holes.push(createRoundedRectShape(W - 0.14, H - 0.14, 0.16));
     const railGeo = factory.trackDisposable(
-      new THREE.ExtrudeGeometry(railOuter, {
-        depth: 0.16,
-        bevelEnabled: true,
-        bevelSize: 0.012,
-        bevelThickness: 0.012,
-        bevelSegments: 2,
-        curveSegments: 16,
-      })
+      createRoundedFrameGeometry(W, H, 0.22, 0.075, 0.21, 0.012, 0.012, 18)
     );
-    railGeo.center();
     const railMesh = new THREE.Mesh(railGeo, titaniumMat);
-    railMesh.position.z = 0.025;
     group.add(railMesh);
 
     // Side tactile buttons (Power, Action, Vol+, Vol-)
@@ -1377,7 +1374,7 @@ export function buildSmartphone(
       factory.trackDisposable(new THREE.BoxGeometry(0.032, 0.34, 0.045)),
       btnMat
     );
-    powerBtn.position.set(W / 2 + 0.012, 0.35, 0.025);
+    powerBtn.position.set(W / 2 + 0.012, 0.35, 0);
     group.add(powerBtn);
 
     for (const [py, ph] of [
@@ -1389,7 +1386,7 @@ export function buildSmartphone(
         factory.trackDisposable(new THREE.BoxGeometry(0.032, ph, 0.045)),
         btnMat
       );
-      btn.position.set(-W / 2 - 0.012, py, 0.025);
+      btn.position.set(-W / 2 - 0.012, py, 0);
       group.add(btn);
     }
 
@@ -1401,10 +1398,10 @@ export function buildSmartphone(
       [W / 2, -1.25, 0.05, 0.035],
     ]) {
       const band = new THREE.Mesh(
-        factory.trackDisposable(new THREE.BoxGeometry(bw, bh, 0.165)),
+        factory.trackDisposable(new THREE.BoxGeometry(bw, bh, 0.2)),
         bandMat
       );
-      band.position.set(bx, by, 0.025);
+      band.position.set(bx, by, 0);
       group.add(band);
     }
 
@@ -1415,14 +1412,14 @@ export function buildSmartphone(
         factory.trackDisposable(new THREE.CylinderGeometry(0.016, 0.016, 0.04, 10)),
         darkHoleMat
       );
-      spkHole.position.set(0.28 + h * 0.055, -H / 2 - 0.004, 0.025);
+      spkHole.position.set(0.28 + h * 0.055, -H / 2 - 0.004, 0);
       group.add(spkHole);
     }
     const micHole = new THREE.Mesh(
       factory.trackDisposable(new THREE.CylinderGeometry(0.015, 0.015, 0.04, 10)),
       darkHoleMat
     );
-    micHole.position.set(-0.32, -H / 2 - 0.004, 0.025);
+    micHole.position.set(-0.32, -H / 2 - 0.004, 0);
     group.add(micHole);
 
     for (const px of [-0.19, 0.19]) {
@@ -1430,7 +1427,7 @@ export function buildSmartphone(
         factory.trackDisposable(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 10)),
         factory.metal(0xe2e8f0, 0.16, 0.96)
       );
-      pentalobe.position.set(px, -H / 2 - 0.008, 0.025);
+      pentalobe.position.set(px, -H / 2 - 0.008, 0);
       group.add(pentalobe);
     }
 
@@ -1478,12 +1475,41 @@ export function buildSmartphone(
   // 17. Frosted Rear Glass, Qi2 Wireless Coil & MagSafe Array (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, -0.145);
+    group.position.set(0, 0, -0.108);
 
     const glassMat = factory.glass(0x94a3b8, 0.34, 1.52);
     group.add(
-      new THREE.Mesh(createRoundedRectPlate(W - 0.04, H - 0.04, 0.025, 0.2, 0.008, 0.006), glassMat)
+      new THREE.Mesh(
+        factory.trackDisposable(createRoundedRectPlate(W - 0.04, H - 0.04, 0.022, 0.2, 0.008, 0.006)),
+        glassMat
+      )
     );
+
+    const rearGasket = new THREE.Mesh(
+      factory.trackDisposable(
+        createRoundedFrameGeometry(W - 0.075, H - 0.075, 0.185, 0.024, 0.012, 0.002, 0.002, 16)
+      ),
+      factory.rubber(0x0f172a, 0.9)
+    );
+    rearGasket.position.z = 0.012;
+    group.add(rearGasket);
+
+    // Stepped precision titanium camera plateau bezel framing the triple-lens module flush
+    const camPlateau = new THREE.Mesh(
+      factory.trackDisposable(
+        createRoundedFrameGeometry(0.76, 0.80, 0.11, 0.045, 0.042, 0.008, 0.008, 16)
+      ),
+      factory.metal(0x475569, 0.26, 0.92, 0.65)
+    );
+    camPlateau.position.set(-0.34, 1.08, -0.018);
+    group.add(camPlateau);
+
+    const plateauGlass = new THREE.Mesh(
+      factory.trackDisposable(createRoundedRectPlate(0.72, 0.76, 0.018, 0.10, 0.004, 0.004)),
+      factory.glass(0x334155, 0.28, 1.54)
+    );
+    plateauGlass.position.set(-0.34, 1.08, -0.012);
+    group.add(plateauGlass);
 
     const coilMat = factory.metal(0xc2783a, 0.28, 0.92, 0.6);
     for (let r = 0; r < 6; r++) {

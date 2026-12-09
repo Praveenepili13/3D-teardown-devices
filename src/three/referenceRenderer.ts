@@ -114,7 +114,7 @@ export function renderDeviceReferencePackage(
           }
 
           const scene = new THREE.Scene();
-          scene.background = new THREE.Color(0x0b0f17);
+          scene.background = new THREE.Color(0x101216);
 
           const pmrem = new THREE.PMREMGenerator(renderer);
           const roomEnv = new RoomEnvironment();
@@ -125,17 +125,17 @@ export function renderDeviceReferencePackage(
 
           renderer.outputColorSpace = THREE.SRGBColorSpace;
           renderer.toneMapping = THREE.ACESFilmicToneMapping;
-          renderer.toneMappingExposure = 1.2;
+          renderer.toneMappingExposure = 1.02;
 
-          const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.92);
+          const hemi = new THREE.HemisphereLight(0xd8e2ee, 0x161922, 0.72);
           scene.add(hemi);
-          const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.25);
+          const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.8);
           keyLight.position.set(5, 8, 5);
           scene.add(keyLight);
-          const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.3);
+          const rimLight = new THREE.DirectionalLight(0xbcd4ec, 0.95);
           rimLight.position.set(-5, 3, -5);
           scene.add(rimLight);
-          const underFill = new THREE.DirectionalLight(0xe2e8f0, 0.75);
+          const underFill = new THREE.DirectionalLight(0xd8e2ee, 0.65);
           underFill.position.set(0, -6, 2);
           scene.add(underFill);
 

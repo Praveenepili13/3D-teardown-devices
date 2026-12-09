@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import type { BuiltPart, ComponentMeta, MaterialTrack } from '../types/teardown';
+import {
+  createBrushedRoughnessMap,
+  createPlasticStippleMap,
+  createRubberGrainMap,
+} from './textures';
 
 export interface MaterialFactory {
   isSoftwareGl: boolean;
@@ -28,68 +33,88 @@ export function createMaterialFactory(
     return item;
   };
 
+  // Shared surface micro-texture maps (eliminates uniform plastic CGI gloss across all 15 devices)
+  const brushedMap = trackDisposable(createBrushedRoughnessMap(maxAnisotropy));
+  const plasticGrainMap = trackDisposable(createPlasticStippleMap(maxAnisotropy));
+  const rubberGrainMap = trackDisposable(createRubberGrainMap(maxAnisotropy));
+
   return {
     isSoftwareGl,
     maxAnisotropy,
     trackDisposable,
-    metal(color, roughness, metalness = 0.92, anisotropy = 0.45) {
+    metal(color, roughness, metalness = 0.88, anisotropy = 0.35) {
+      // Preserve true brushed anodized feel rather than overly uniform mirror chrome
+      const isMirror = roughness <= 0.12;
+      const calibratedRoughness = isMirror ? roughness : Math.max(roughness, 0.26);
       return trackDisposable(
         new THREE.MeshPhysicalMaterial({
           color,
-          roughness,
+          roughness: calibratedRoughness,
           metalness,
-          anisotropy,
-          envMapIntensity: 1.15,
+          anisotropy: isMirror ? anisotropy : anisotropy * 0.65,
+          roughnessMap: isMirror ? null : brushedMap,
+          bumpMap: isMirror ? null : brushedMap,
+          bumpScale: isMirror ? 0 : 0.0045,
+          envMapIntensity: isMirror ? 0.95 : 0.72,
         })
       );
     },
-    mattePlastic(color, roughness = 0.68) {
+    mattePlastic(color, roughness = 0.72) {
       return trackDisposable(
         new THREE.MeshStandardMaterial({
           color,
-          roughness,
-          metalness: 0.06,
-          envMapIntensity: 0.85,
+          roughness: Math.max(roughness, 0.62),
+          metalness: 0.04,
+          roughnessMap: plasticGrainMap,
+          bumpMap: plasticGrainMap,
+          bumpScale: 0.007,
+          envMapIntensity: 0.42,
         })
       );
     },
-    rubber(color, roughness = 0.9) {
+    rubber(color, roughness = 0.92) {
       return trackDisposable(
         new THREE.MeshStandardMaterial({
           color,
-          roughness,
-          metalness: 0.02,
-          envMapIntensity: 0.55,
+          roughness: Math.max(roughness, 0.88),
+          metalness: 0.01,
+          roughnessMap: rubberGrainMap,
+          bumpMap: rubberGrainMap,
+          bumpScale: 0.011,
+          envMapIntensity: 0.26,
         })
       );
     },
-    glass(color, opacitySoft = 0.34, ior = 1.54) {
+    glass(color, opacitySoft = 0.32, ior = 1.52) {
       return trackDisposable(
         new THREE.MeshPhysicalMaterial({
           color,
           metalness: 0,
-          roughness: 0.06,
-          transmission: isSoftwareGl ? 0 : 0.9,
+          roughness: 0.05,
+          transmission: isSoftwareGl ? 0 : 0.88,
           transparent: true,
-          opacity: isSoftwareGl ? opacitySoft : 0.96,
+          opacity: isSoftwareGl ? opacitySoft : 0.95,
           ior,
-          thickness: 0.35,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.05,
+          thickness: 0.32,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.06,
           depthWrite: false,
-          envMapIntensity: 1.35,
+          envMapIntensity: 1.05,
         })
       );
     },
     texturedPbr(map, roughness, metalness, clearcoat = 0) {
       trackDisposable(map);
+      const isMatteSurface = clearcoat <= 0.1;
       return trackDisposable(
         new THREE.MeshPhysicalMaterial({
           map,
-          roughness,
+          roughness: isMatteSurface ? Math.max(roughness, 0.45) : roughness,
           metalness,
           clearcoat,
-          envMapIntensity: 1.0,
+          bumpMap: isMatteSurface ? plasticGrainMap : null,
+          bumpScale: isMatteSurface ? 0.003 : 0,
+          envMapIntensity: isMatteSurface ? 0.56 : 0.82,
         })
       );
     },
@@ -100,23 +125,23 @@ export function createMaterialFactory(
           map,
           transparent: true,
           opacity,
-          roughness: 0.14,
-          metalness: 0.1,
-          clearcoat: 0.9,
+          roughness: 0.18,
+          metalness: 0.08,
+          clearcoat: 0.55,
           depthWrite: false,
           side: THREE.DoubleSide,
-          envMapIntensity: 1.15,
+          envMapIntensity: 0.78,
         })
       );
     },
-    emissive(color, emissiveColor, intensity = 1.2) {
+    emissive(color, emissiveColor, intensity = 1.05) {
       return trackDisposable(
         new THREE.MeshStandardMaterial({
           color,
           emissive: emissiveColor,
           emissiveIntensity: intensity,
-          roughness: 0.3,
-          metalness: 0.2,
+          roughness: 0.35,
+          metalness: 0.15,
         })
       );
     },
@@ -155,7 +180,6 @@ export function finalizePart(
         obj.computeBoundingSphere();
       }
 
-      // Ensure each part owns isolated material instances for independent X-Ray / Isolate opacity fades
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       const isolatedMats = mats.map((origMat) => {
         if (clonedMaterialMap.has(origMat)) {
@@ -178,14 +202,13 @@ export function finalizePart(
 
       obj.material = Array.isArray(obj.material) ? isolatedMats : isolatedMats[0];
 
-      // Attach non-raycastable CAD edge highlight lines for non-instanced primary meshes
       if (obj.geometry) {
         factory.trackDisposable(obj.geometry);
         if (!isInstanced) {
           const edgesGeo = factory.trackDisposable(new THREE.EdgesGeometry(obj.geometry, 24));
           const edgeMat = factory.trackDisposable(
             new THREE.LineBasicMaterial({
-              color: 0x38bdf8,
+              color: 0xf97316,
               transparent: true,
               opacity: 0,
               depthTest: true,

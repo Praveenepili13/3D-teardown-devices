@@ -231,3 +231,172 @@ export function buildInstancedMesh(
   inst.computeBoundingSphere();
   return inst;
 }
+
+/**
+ * Seamless rounded rectangular perimeter ring/wall/bezel/gasket with no open corner gaps.
+ */
+export function createRoundedFrameGeometry(
+  outerW: number,
+  outerH: number,
+  outerRadius: number,
+  wallThickness: number,
+  depth: number,
+  bevelSize = 0.008,
+  bevelThickness = 0.008,
+  curveSegments = 18
+): THREE.ExtrudeGeometry {
+  const shape = createRoundedRectShape(outerW, outerH, outerRadius);
+  const innerW = Math.max(0.05, outerW - wallThickness * 2);
+  const innerH = Math.max(0.05, outerH - wallThickness * 2);
+  const innerR = Math.max(0.01, outerRadius - wallThickness * 0.72);
+  shape.holes.push(createRoundedRectShape(innerW, innerH, innerR));
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.005, depth - bevelThickness * 2),
+    bevelEnabled: bevelSize > 0 && bevelThickness > 0,
+    bevelSize,
+    bevelThickness,
+    bevelSegments: 3,
+    curveSegments,
+  });
+  geo.center();
+  return geo;
+}
+
+/**
+ * Continuous ergonomic camera body + sculpted handgrip silhouette extruded in Z.
+ */
+export function createContouredCameraBodyGeometry(depth = 0.68): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  // Bottom-left corner moving clockwise around front/back XY silhouette
+  s.moveTo(-0.96, -0.71);
+  s.lineTo(0.86, -0.71);
+  // Sculpted lower right grip heel
+  s.bezierCurveTo(1.06, -0.71, 1.14, -0.58, 1.14, -0.36);
+  // Right handgrip outer wall curving gently inward near shutter slope
+  s.bezierCurveTo(1.16, 0.05, 1.15, 0.44, 1.02, 0.64);
+  // Sloped top-right shutter deck shoulder
+  s.bezierCurveTo(0.92, 0.73, 0.68, 0.73, 0.44, 0.71);
+  // Top deck flat across pentaprism mount
+  s.lineTo(-0.92, 0.71);
+  // Top-left shoulder chamfer
+  s.quadraticCurveTo(-1.08, 0.71, -1.08, 0.55);
+  // Left I/O edge
+  s.lineTo(-1.08, -0.55);
+  // Bottom-left chamfer
+  s.quadraticCurveTo(-1.08, -0.71, -0.96, -0.71);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: Math.max(0.05, depth - 0.08),
+    bevelEnabled: true,
+    bevelSize: 0.04,
+    bevelThickness: 0.04,
+    bevelSegments: 4,
+    curveSegments: 20,
+  });
+  geo.center();
+  return geo;
+}
+
+/**
+ * Sculpted PBT keycap geometry: tapered trapezoidal walls with slight cylindrical finger dish.
+ */
+export function createTaperedKeycapGeometry(
+  bottomW = 1,
+  bottomD = 0.19,
+  height = 0.125
+): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(bottomW, height, bottomD, 4, 2, 4);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const t = THREE.MathUtils.clamp((y + height / 2) / height, 0, 1);
+    const taperX = THREE.MathUtils.lerp(1.0, 0.78, t);
+    const taperZ = THREE.MathUtils.lerp(1.0, 0.76, t);
+    // Subtle cylindrical top keycap scoop
+    const nx = x * taperX;
+    const nz = z * taperZ;
+    let ny = y;
+    if (t > 0.85) {
+      const dish = (1 - Math.min(1, Math.abs(x) / (bottomW * 0.5))) * 0.012;
+      ny -= dish;
+    }
+    pos.setXYZ(i, nx, ny, nz);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Contoured ergonomic teardrop earbud concha shell oriented with acoustic nozzle side along +X (or -X via scale).
+ */
+export function createEarbudHeadGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(0.28, 28, 22);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    // Taper forward toward the ear canal nozzle (+x) and slightly flatten back shell
+    const nozzleFactor = THREE.MathUtils.clamp((x + 0.28) / 0.56, 0, 1);
+    const pinch = THREE.MathUtils.lerp(1.04, 0.72, Math.pow(nozzleFactor, 1.8));
+    const nx = x * 1.12;
+    const ny = y * pinch * 0.94;
+    const nz = z * pinch * 0.88;
+    pos.setXYZ(i, nx, ny, nz);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Smooth flared silicone ear-tip dome built via LatheGeometry.
+ */
+export function createEarbudTipGeometry(): THREE.BufferGeometry {
+  const pts = [
+    new THREE.Vector2(0.085, -0.11),
+    new THREE.Vector2(0.11, -0.09),
+    new THREE.Vector2(0.175, -0.03),
+    new THREE.Vector2(0.195, 0.03),
+    new THREE.Vector2(0.165, 0.085),
+    new THREE.Vector2(0.11, 0.11),
+    new THREE.Vector2(0.078, 0.11),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 28);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Contoured tapered beveled watch lug horn that hugs a circular watch middle case.
+ */
+export function createWatchLugGeometry(): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  // Profile along XZ plane extruded vertically in Y
+  s.moveTo(-0.14, -0.34);
+  s.lineTo(0.14, -0.34);
+  s.bezierCurveTo(0.13, -0.1, 0.105, 0.14, 0.08, 0.34);
+  s.lineTo(-0.08, 0.34);
+  s.bezierCurveTo(-0.105, 0.14, -0.13, -0.1, -0.14, -0.34);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.22,
+    bevelEnabled: true,
+    bevelSize: 0.024,
+    bevelThickness: 0.024,
+    bevelSegments: 3,
+    curveSegments: 14,
+  });
+  geo.center();
+  // Rotate so extrusion lies along Y and taper points radially outward along +Z
+  geo.rotateX(Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+

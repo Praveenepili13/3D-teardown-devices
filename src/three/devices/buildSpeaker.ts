@@ -80,12 +80,23 @@ export function buildSpeaker(
     group.position.set(0, 0, 0);
 
     const basket = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(R - 0.05, R - 0.03, H - 0.1, 32, 1, true)),
+      factory.trackDisposable(new THREE.CylinderGeometry(R - 0.05, R - 0.03, H - 0.04, 32, 1, true)),
       factory.mattePlastic(0x0f172a, 0.65)
     );
     group.add(basket);
 
-    const ribGeo = factory.trackDisposable(new THREE.BoxGeometry(0.05, H - 0.14, 0.05));
+    // Top and bottom ABS structural retaining rings locking the 12 ribs
+    for (const ry of [-(H / 2 - 0.06), H / 2 - 0.06]) {
+      const ring = new THREE.Mesh(
+        factory.trackDisposable(new THREE.TorusGeometry(R - 0.045, 0.032, 10, 36)),
+        factory.mattePlastic(0x1e293b, 0.55)
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = ry;
+      group.add(ring);
+    }
+
+    const ribGeo = factory.trackDisposable(new THREE.BoxGeometry(0.05, H - 0.1, 0.05));
     const ribMat = factory.metal(0x334155, 0.45, 0.6);
     const ribs: InstanceTransform[] = [];
     for (let i = 0; i < 12; i++) {
@@ -138,13 +149,22 @@ export function buildSpeaker(
   // 3. Top Control Surface
   {
     const group = new THREE.Group();
-    group.position.set(0, H / 2 + 0.04, 0);
+    group.position.set(0, H / 2 + 0.025, 0);
 
+    const capMat = factory.mattePlastic(0x0b0e14, 0.35);
     const cap = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(R - 0.04, R, 0.09, 36)),
-      factory.mattePlastic(0x0b0e14, 0.35)
+      factory.trackDisposable(new THREE.CylinderGeometry(R - 0.03, R + 0.008, 0.085, 36)),
+      capMat
     );
     group.add(cap);
+
+    const bezelLip = new THREE.Mesh(
+      factory.trackDisposable(new THREE.TorusGeometry(R - 0.015, 0.026, 12, 42)),
+      capMat
+    );
+    bezelLip.rotation.x = Math.PI / 2;
+    bezelLip.position.y = -0.025;
+    group.add(bezelLip);
 
     parts.push(
       finalizePart(
@@ -911,20 +931,29 @@ export function buildSpeaker(
   // 16. Base Assembly
   {
     const group = new THREE.Group();
-    group.position.set(0, -H / 2 - 0.04, 0);
+    group.position.set(0, -H / 2 - 0.025, 0);
 
+    const footMat = factory.rubber(0x090b10, 0.94);
     const footRing = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(R * 1.03, R * 0.98, 0.12, 36)),
-      factory.rubber(0x090b10, 0.94)
+      factory.trackDisposable(new THREE.CylinderGeometry(R * 1.036, R * 0.985, 0.13, 36)),
+      footMat
     );
     group.add(footRing);
+
+    const lipCollar = new THREE.Mesh(
+      factory.trackDisposable(new THREE.TorusGeometry(R * 1.028, 0.024, 12, 42)),
+      factory.mattePlastic(0x111827, 0.5)
+    );
+    lipCollar.rotation.x = Math.PI / 2;
+    lipCollar.position.y = 0.045;
+    group.add(lipCollar);
 
     const dcPort = new THREE.Mesh(
       factory.trackDisposable(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 16)),
       factory.metal(0xcbd5e1, 0.25, 0.9)
     );
     dcPort.rotation.x = Math.PI / 2;
-    dcPort.position.set(0, 0.02, -R + 0.12);
+    dcPort.position.set(0, 0.01, -R + 0.12);
     group.add(dcPort);
 
     parts.push(

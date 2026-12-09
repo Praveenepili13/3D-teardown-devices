@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
+  createRoundedFrameGeometry,
   createRoundedRectPlate,
   createRoundedRectShape,
+  createWatchLugGeometry,
 } from '../geometryHelpers';
 import { createMaterialFactory, finalizePart } from '../materials';
 import {
@@ -28,10 +30,10 @@ export function buildSmartwatch(
   // 1. Protective Screen Glass (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.42);
+    group.position.set(0, 0, 0.27);
 
     const glass = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.08, H - 0.08, 0.08, 0.36, 0.04, 0.03),
+      factory.trackDisposable(createRoundedRectPlate(W - 0.08, H - 0.08, 0.08, 0.34, 0.04, 0.03)),
       factory.glass(0xdbeafe, 0.25, 1.77)
     );
     group.add(glass);
@@ -80,7 +82,7 @@ export function buildSmartwatch(
   // 2. Touch Digitizer
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.35);
+    group.position.set(0, 0, 0.22);
 
     const digiTex = createTouchDigitizerTexture(maxAnisotropy);
     const digi = new THREE.Mesh(
@@ -90,10 +92,12 @@ export function buildSmartwatch(
     group.add(digi);
 
     const gasketRing = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(W - 0.16, 0.04, 0.02)),
+      factory.trackDisposable(
+        createRoundedFrameGeometry(W - 0.11, H - 0.11, 0.31, 0.036, 0.025, 0.004, 0.004, 18)
+      ),
       factory.rubber(0x0f172a, 0.9)
     );
-    gasketRing.position.y = H / 2 - 0.14;
+    gasketRing.position.z = 0.012;
     group.add(gasketRing);
 
     parts.push(
@@ -140,11 +144,11 @@ export function buildSmartwatch(
   // 3. Display Panel
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.3);
+    group.position.set(0, 0, 0.185);
 
     const screenTex = createOledScreenTexture(maxAnisotropy);
     const oled = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.24, H - 0.24, 0.03, 0.24, 0.005, 0.005),
+      factory.trackDisposable(createRoundedRectPlate(W - 0.24, H - 0.24, 0.03, 0.24, 0.005, 0.005)),
       factory.texturedPbr(screenTex, 0.12, 0.1, 0.9)
     );
     group.add(oled);
@@ -193,7 +197,7 @@ export function buildSmartwatch(
   // 4. Display Support Frame
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, 0.22);
+    group.position.set(0, 0, 0.135);
 
     const outer = createRoundedRectShape(W - 0.14, H - 0.14, 0.28);
     outer.holes.push(createRoundedRectShape(W - 0.36, H - 0.36, 0.18));
@@ -256,11 +260,12 @@ export function buildSmartwatch(
     const group = new THREE.Group();
     group.position.set(0, 0, 0.0);
 
+    const caseMat = factory.metal(0x475569, 0.28, 0.94, 0.65);
     const outer = createRoundedRectShape(W, H, 0.36);
     outer.holes.push(createRoundedRectShape(W - 0.22, H - 0.22, 0.24));
     const caseGeo = factory.trackDisposable(
       new THREE.ExtrudeGeometry(outer, {
-        depth: 0.48,
+        depth: 0.44,
         bevelEnabled: true,
         bevelSize: 0.04,
         bevelThickness: 0.04,
@@ -269,7 +274,31 @@ export function buildSmartwatch(
       })
     );
     caseGeo.center();
-    group.add(new THREE.Mesh(caseGeo, factory.metal(0x475569, 0.28, 0.94, 0.65)));
+    group.add(new THREE.Mesh(caseGeo, caseMat));
+
+    // Machined titanium crown bumper guard and strap lug shoulders
+    const crownGuard = new THREE.Mesh(
+      factory.trackDisposable(createRoundedRectPlate(0.14, 0.48, 0.34, 0.05, 0.015, 0.015)),
+      caseMat
+    );
+    crownGuard.position.set(W / 2 - 0.01, 0.34, 0);
+    group.add(crownGuard);
+
+    for (const [lx, ly] of [
+      [-0.44, H / 2 + 0.02],
+      [0.44, H / 2 + 0.02],
+      [-0.44, -H / 2 - 0.02],
+      [0.44, -H / 2 - 0.02],
+    ]) {
+      const lugShoulder = new THREE.Mesh(
+        factory.trackDisposable(createWatchLugGeometry()),
+        caseMat
+      );
+      lugShoulder.rotation.x = Math.PI / 2;
+      lugShoulder.scale.set(0.85, 0.45, 0.65);
+      lugShoulder.position.set(lx, ly, -0.02);
+      group.add(lugShoulder);
+    }
 
     parts.push(
       finalizePart(
@@ -487,7 +516,7 @@ export function buildSmartwatch(
   // 9. Battery
   {
     const group = new THREE.Group();
-    group.position.set(-0.1, 0.14, 0.12);
+    group.position.set(-0.1, 0.14, 0.07);
 
     const battTex = createBatteryLabelTexture(
       maxAnisotropy,
@@ -678,7 +707,7 @@ export function buildSmartwatch(
   // 12. Optical Sensor Window
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, -0.26);
+    group.position.set(0, 0, -0.235);
 
     const lensDome = new THREE.Mesh(
       factory.trackDisposable(new THREE.SphereGeometry(0.42, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.42)),
@@ -924,29 +953,46 @@ export function buildSmartwatch(
   // 16. Rear Cover and Strap Connectors (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0, -0.18);
+    group.position.set(0, 0, -0.205);
 
     const ceramicBack = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.1, H - 0.1, 0.14, 0.32, 0.03, 0.03),
+      factory.trackDisposable(createRoundedRectPlate(W - 0.12, H - 0.12, 0.11, 0.3, 0.028, 0.025)),
       factory.mattePlastic(0x0b0e14, 0.25)
     );
     group.add(ceramicBack);
 
     const strapMat = factory.rubber(0x1e293b, 0.88);
+    const lugConnectorMat = factory.metal(0x64748b, 0.26, 0.92);
+    const topAdapter = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.06, 0.06, 0.94, 16)),
+      lugConnectorMat
+    );
+    topAdapter.rotation.z = Math.PI / 2;
+    topAdapter.position.set(0, H / 2 - 0.03, 0.16);
+    group.add(topAdapter);
+
+    const botAdapter = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.06, 0.06, 0.94, 16)),
+      lugConnectorMat
+    );
+    botAdapter.rotation.z = Math.PI / 2;
+    botAdapter.position.set(0, -H / 2 + 0.03, 0.16);
+    group.add(botAdapter);
+
     const topBand = new THREE.Mesh(
-      createRoundedRectPlate(0.96, 1.35, 0.14, 0.12, 0.02, 0.02),
+      factory.trackDisposable(createRoundedRectPlate(0.96, 1.35, 0.12, 0.12, 0.02, 0.02)),
       strapMat
     );
-    topBand.position.set(0, H / 2 + 0.56, 0.08);
-    topBand.rotation.x = 0.22;
+    topBand.position.set(0, H / 2 + 0.52, 0.05);
+    topBand.rotation.x = 0.2;
     group.add(topBand);
 
     const botBand = new THREE.Mesh(
-      createRoundedRectPlate(0.96, 1.35, 0.14, 0.12, 0.02, 0.02),
+      factory.trackDisposable(createRoundedRectPlate(0.96, 1.35, 0.12, 0.12, 0.02, 0.02)),
       strapMat
     );
-    botBand.position.set(0, -H / 2 - 0.56, 0.08);
-    botBand.rotation.x = -0.22;
+    botBand.position.set(0, -H / 2 - 0.52, 0.05);
+    botBand.rotation.x = -0.2;
     group.add(botBand);
 
     parts.push(

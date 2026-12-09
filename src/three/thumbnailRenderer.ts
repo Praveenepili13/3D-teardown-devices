@@ -48,11 +48,11 @@ export function generateAllThumbnails(
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.02;
   renderer.setSize(width, height);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0d1119);
+  scene.background = new THREE.Color(0x101216);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const roomEnv = new RoomEnvironment();
@@ -61,12 +61,12 @@ export function generateAllThumbnails(
   roomEnv.dispose();
   pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.85);
+  const hemi = new THREE.HemisphereLight(0xd8e2ee, 0x161922, 0.72);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff5e8, 2.2);
+  const key = new THREE.DirectionalLight(0xfff4e6, 1.8);
   key.position.set(4.5, 7.5, 4.5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xbae6fd, 1.25);
+  const rim = new THREE.DirectionalLight(0xbcd4ec, 0.95);
   rim.position.set(-5.0, 4.2, -5.0);
   scene.add(rim);
 

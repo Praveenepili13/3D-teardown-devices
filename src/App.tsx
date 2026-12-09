@@ -15,6 +15,8 @@ import type {
   PartStatusSnapshot,
 } from './types/teardown';
 
+type MobilePane = 'viewport' | 'layers' | 'inspector';
+
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<TeardownStage | null>(null);
@@ -37,10 +39,12 @@ export default function App() {
   const [xrayMode, setXrayMode] = useState(false);
   const [isolatedPartId, setIsolatedPartId] = useState<string | null>(null);
   const [watchRunning, setWatchRunning] = useState(true);
-  const [dockCollapsed, setDockCollapsed] = useState(false);
-  const [layerPanelOpen, setLayerPanelOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1180 : false
-  );
+
+  // Desktop docked panels default to visible so every panel & control is accessible right away
+  const [showLayerPanel, setShowLayerPanel] = useState(true);
+  const [showInspectorPanel, setShowInspectorPanel] = useState(true);
+  const [mobilePane, setMobilePane] = useState<MobilePane>('viewport');
+
   const [refViewsOpen, setRefViewsOpen] = useState(false);
   const [loadingDevice, setLoadingDevice] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -59,7 +63,9 @@ export default function App() {
       onSelectPart: (meta, isExploded) => {
         setSelectedPart(meta);
         setSelectedExploded(isExploded);
-        if (!meta) {
+        if (meta) {
+          setShowInspectorPanel(true);
+        } else {
           setIsolatedPartId(null);
         }
       },
@@ -169,6 +175,7 @@ export default function App() {
   }, [deviceParts.length]);
 
   const handleCameraPreset = useCallback((preset: CameraPresetId) => {
+    setMobilePane('viewport');
     stageRef.current?.setCameraPreset(preset);
   }, []);
 
@@ -177,9 +184,7 @@ export default function App() {
     if (activeView !== 'studio') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'h' || e.key === 'H') {
-        setDockCollapsed((prev) => !prev);
-      } else if (e.key === 'Escape' && refViewsOpen) {
+      if (e.key === 'Escape' && refViewsOpen) {
         setRefViewsOpen(false);
       } else if (e.key === 'Escape' && isolatedPartId) {
         setIsolatedPartId(null);
@@ -228,6 +233,7 @@ export default function App() {
     setHoveredPart(null);
     setXrayMode(false);
     setRefViewsOpen(false);
+    setMobilePane('viewport');
     setActiveView('studio');
   }, []);
 
@@ -303,6 +309,7 @@ export default function App() {
   }, [selectedPart]);
 
   const handleFocusPart = useCallback((partId: string) => {
+    setMobilePane('viewport');
     stageRef.current?.focusPartById(partId);
   }, []);
 
@@ -315,6 +322,7 @@ export default function App() {
   const handleSelectPartId = useCallback(
     (partId: string) => {
       stageRef.current?.selectPartById(partId);
+      setShowInspectorPanel(true);
       if (isolatedPartId) {
         setIsolatedPartId(partId);
         stageRef.current?.setIsolatePart(partId);
@@ -322,6 +330,12 @@ export default function App() {
     },
     [isolatedPartId]
   );
+
+  const handleClearSelection = useCallback(() => {
+    setIsolatedPartId(null);
+    stageRef.current?.setIsolatePart(null);
+    stageRef.current?.selectPartById(null);
+  }, []);
 
   const handleTogglePartVisibility = useCallback((partId: string, nextVisible: boolean) => {
     stageRef.current?.setPartVisibility(partId, nextVisible);
@@ -332,6 +346,8 @@ export default function App() {
   }, []);
 
   const handleJumpToPartFromRef = useCallback((partId: string) => {
+    setMobilePane('viewport');
+    setShowInspectorPanel(true);
     stageRef.current?.setGlobalExplode(0.85);
     setExplodeValue(0.85);
     stageRef.current?.selectPartById(partId);
@@ -350,20 +366,20 @@ export default function App() {
     [selectedPart, deviceParts, handleSelectPartId]
   );
 
-  const handleToggleInspector = useCallback(() => {
-    if (selectedPart) {
-      setIsolatedPartId(null);
-      stageRef.current?.setIsolatePart(null);
-      stageRef.current?.selectPartById(null);
-    } else if (deviceParts.length > 0) {
-      stageRef.current?.selectPartById(deviceParts[0].id);
+  const handleToggleLayerPanelDesktopOrMobile = useCallback(() => {
+    if (window.innerWidth < 1024) {
+      setMobilePane((prev) => (prev === 'layers' ? 'viewport' : 'layers'));
+    } else {
+      setShowLayerPanel((prev) => !prev);
     }
-  }, [selectedPart, deviceParts]);
+  }, []);
 
-  const handleCloseInspector = useCallback(() => {
-    setIsolatedPartId(null);
-    stageRef.current?.setIsolatePart(null);
-    stageRef.current?.selectPartById(null);
+  const handleToggleInspectorDesktopOrMobile = useCallback(() => {
+    if (window.innerWidth < 1024) {
+      setMobilePane((prev) => (prev === 'inspector' ? 'viewport' : 'inspector'));
+    } else {
+      setShowInspectorPanel((prev) => !prev);
+    }
   }, []);
 
   if (activeView === 'catalog') {
@@ -384,136 +400,224 @@ export default function App() {
       : null;
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0b0e14]">
-      {/* Dedicated Full-Viewport WebGL Mount */}
-      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
-
-      {/* Top Navigation & Device Selector */}
+    <div className="w-screen h-screen flex flex-col overflow-hidden bg-[#111317] text-[#f2f4f7]">
+      {/* Top 3-Zone Workbench Header */}
       <TopDeviceBar
         activeDevice={activeDevice}
         onSelectDevice={handleSelectDeviceInStudio}
         onBackToCatalog={handleBackToCatalog}
         partCount={deviceParts.length}
-        layerPanelOpen={layerPanelOpen}
-        onToggleLayerPanel={() => setLayerPanelOpen((prev) => !prev)}
+        layerPanelVisible={showLayerPanel}
+        onToggleLayerPanel={handleToggleLayerPanelDesktopOrMobile}
+        inspectorPanelVisible={showInspectorPanel}
+        onToggleInspectorPanel={handleToggleInspectorDesktopOrMobile}
         onOpenReferenceViews={() => setRefViewsOpen(true)}
-        hasSelection={selectedPart !== null}
-        onToggleInspector={handleToggleInspector}
       />
 
-      {/* Left 16-Layer Explorer Drawer */}
-      {layerPanelOpen && deviceParts.length > 0 && !loadingDevice && (
-        <LayerExplorerPanel
-          deviceName={activeDeviceName}
-          parts={deviceParts}
-          statuses={partStatuses}
-          selectedPartId={selectedPart?.id ?? null}
-          explodeValue={explodeValue}
-          onSelectPartId={handleSelectPartId}
-          onFocusPart={handleFocusPart}
-          onTogglePartVisibility={handleTogglePartVisibility}
-          onShowAllParts={handleShowAllParts}
-          onSetExplodePreset={handleExplodeChange}
-          onClose={() => setLayerPanelOpen(false)}
-        />
-      )}
-
-      {/* Loading Spinner Overlay */}
-      {loadingDevice && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0e14]/85 text-slate-200 pointer-events-none">
-          <div className="flex items-center gap-3 px-5 py-3.5 rounded-xl bg-[#121620] border border-white/10 shadow-2xl">
-            <Loader2 className="w-5 h-5 text-sky-400 animate-spin" aria-hidden="true" />
-            <span className="text-xs font-medium text-slate-100">
-              Loading {activeDeviceName} 3D Assembly...
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Device Load Error Fallback */}
-      {loadError && !loadingDevice && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0e14]/90 text-slate-200 p-6">
-          <div className="max-w-sm text-center space-y-3 border border-amber-400/30 rounded-xl p-6 bg-[#121620]">
-            <h2 className="font-display text-base font-semibold text-amber-300">
-              Device Load Failed
-            </h2>
-            <p className="text-xs text-slate-400">{loadError}</p>
+      {/* Mobile / Narrow-Screen Clean Pane Switcher (< 1024px) */}
+      <div className="lg:hidden h-8 flex items-center gap-1 px-2 py-1 bg-[#15181e] border-b border-[#272c36] shrink-0">
+        {(
+          [
+            { id: 'viewport', label: '3D Lab' },
+            { id: 'layers', label: `Layers (${deviceParts.length})` },
+            { id: 'inspector', label: selectedPart ? 'Inspector' : 'Overview' },
+          ] as const
+        ).map((tab) => {
+          const active = mobilePane === tab.id;
+          return (
             <button
+              key={tab.id}
               type="button"
-              onClick={() => void stageRef.current?.loadDevice(activeDevice)}
-              className="px-4 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 hover:bg-sky-400 transition-colors cursor-pointer"
+              onClick={() => setMobilePane(tab.id)}
+              className={`flex-1 h-6 px-2 rounded text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                active
+                  ? 'bg-[#f97316] text-[#111317] font-semibold'
+                  : 'bg-[#1e222b] text-[#b1bac7] hover:text-[#f2f4f7]'
+              }`}
             >
-              Retry Load
+              {tab.label}
             </button>
+          );
+        })}
+      </div>
+
+      {/* Main Docked 3-Column Workstation Body */}
+      <div className="flex-1 min-h-0 flex relative overflow-hidden">
+        {/* Left Docked Panel: 16-Layer Stack (Desktop always visible unless toggled; Mobile when selected) */}
+        <div
+          className={`${
+            mobilePane === 'layers' ? 'flex w-full' : 'hidden'
+          } ${
+            showLayerPanel ? 'lg:flex lg:w-[232px] xl:w-[272px]' : 'lg:hidden'
+          } h-full border-r border-[#272c36] shrink-0 overflow-hidden z-10`}
+        >
+          <LayerExplorerPanel
+            deviceName={activeDeviceName}
+            parts={deviceParts}
+            statuses={partStatuses}
+            selectedPartId={selectedPart?.id ?? null}
+            explodeValue={explodeValue}
+            onSelectPartId={(id) => {
+              handleSelectPartId(id);
+              if (window.innerWidth < 1024) setMobilePane('inspector');
+            }}
+            onFocusPart={handleFocusPart}
+            onTogglePartVisibility={handleTogglePartVisibility}
+            onShowAllParts={handleShowAllParts}
+            onSetExplodePreset={handleExplodeChange}
+            onClose={() => {
+              if (window.innerWidth < 1024) setMobilePane('viewport');
+              else setShowLayerPanel(false);
+            }}
+          />
+        </div>
+
+        {/* Center Workbench: Full Unobstructed 3D Canvas + Docked Bottom Control Bar */}
+        <div
+          className={`${
+            mobilePane === 'viewport' ? 'flex' : 'hidden lg:flex'
+          } flex-1 min-w-0 h-full flex-col overflow-hidden`}
+        >
+          {/* Dedicated 3D WebGL Canvas Area */}
+          <div className="relative flex-1 min-h-0 bg-[#0d1015]">
+            <div ref={mountRef} className="absolute inset-0 w-full h-full" />
+
+            {/* Subtle Active Teardown Step Caption at Top of Viewport */}
+            {activeStageMeta && (
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[92%] px-2.5 sm:px-3 py-1 rounded bg-[#16191f]/95 border border-[#2c323d] text-[11px] sm:text-xs text-[#f2f4f7] shadow-lg text-center">
+                <span className="font-mono-tabular text-[#f97316] font-semibold">
+                  Step {teardownStep}/{deviceParts.length}
+                </span>
+                <span className="mx-1.5 text-[#5e6775]" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-semibold">{activeStageMeta.name}</span>
+                {activeStageMeta.teardownStepNote && (
+                  <>
+                    <span className="mx-1.5 text-[#5e6775] hidden sm:inline" aria-hidden="true">
+                      —
+                    </span>
+                    <span className="text-[#b1bac7] hidden sm:inline">
+                      {activeStageMeta.teardownStepNote}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Subtle Hover Nameplate at Bottom-Left of Viewport */}
+            {hoveredPart && (
+              <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 z-10 pointer-events-none px-2.5 py-1 rounded bg-[#16191f]/95 border border-[#2c323d] text-[11px] sm:text-xs text-[#f2f4f7] shadow-lg">
+                <span className="font-semibold">{hoveredPart.meta.name}</span>
+                <span className="mx-1.5 text-[#5e6775]" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-[#fb923c]">
+                  {hoveredPart.isExploded ? 'Click to snap back' : 'Click to dismantle'}
+                </span>
+                <span className="mx-1.5 text-[#5e6775] hidden sm:inline" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-[#9aa3b2] hidden sm:inline">Double-click to focus</span>
+              </div>
+            )}
+
+            {/* Loading Overlay */}
+            {loadingDevice && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#111317]/80 pointer-events-none">
+                <div className="flex items-center gap-3 px-4 py-3 rounded-md bg-[#16191f] border border-[#2f3542] shadow-xl">
+                  <Loader2 className="w-4 h-4 text-[#f97316] animate-spin" aria-hidden="true" />
+                  <span className="text-xs font-medium text-[#f2f4f7]">
+                    Building {activeDeviceName} 3D Assembly...
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Error Fallback */}
+            {loadError && !loadingDevice && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#111317]/90 p-6">
+                <div className="max-w-sm text-center space-y-3 border border-[#fbbf24]/40 rounded-lg p-5 bg-[#16191f]">
+                  <h2 className="font-display text-base font-bold text-[#fbbf24]">
+                    Device Load Failed
+                  </h2>
+                  <p className="text-xs text-[#9aa3b2]">{loadError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void stageRef.current?.loadDevice(activeDevice)}
+                    className="px-4 py-1.5 rounded-md text-xs font-semibold bg-[#f97316] text-[#111317] hover:bg-[#fb923c] transition-colors cursor-pointer"
+                  >
+                    Retry Load
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* WebGL Context Lost */}
+            {contextLost && (
+              <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#111317]/90 p-6">
+                <div className="max-w-sm text-center space-y-2 border border-[#2f3542] rounded-lg p-5 bg-[#16191f]">
+                  <h2 className="font-display text-base font-bold text-[#f2f4f7]">
+                    3D Viewport Paused
+                  </h2>
+                  <p className="text-xs text-[#9aa3b2]">
+                    Graphics context was temporarily interrupted and is restoring automatically.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      )}
 
-      {/* WebGL Context Loss Fallback */}
-      {contextLost && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0e14]/90 text-slate-200 p-6">
-          <div className="max-w-sm text-center space-y-2 border border-white/10 rounded-xl p-6 bg-[#121620]">
-            <h2 className="font-display text-lg font-semibold">3D Context Paused</h2>
-            <p className="text-xs text-slate-400">
-              The graphics context was temporarily interrupted. Restoring the studio viewport automatically.
-            </p>
-          </div>
+          {/* Docked Two-Row Control Bar Below 3D Canvas — Zero Hidden Buttons */}
+          <BottomControlDock
+            explodeValue={explodeValue}
+            onExplodeChange={handleExplodeChange}
+            onExplodeAll={handleExplodeAll}
+            onReassembleAll={handleReassembleAll}
+            xrayMode={xrayMode}
+            onToggleXray={handleToggleXray}
+            onCameraPreset={handleCameraPreset}
+            activeDevice={activeDevice}
+            watchRunning={watchRunning}
+            onToggleWatchRunning={handleToggleWatchRunning}
+            teardownPlaying={teardownPlaying}
+            teardownStep={teardownStep}
+            totalSteps={deviceParts.length}
+            onToggleTeardownPlay={handleToggleTeardownPlay}
+            onPrevTeardownStep={handlePrevTeardownStep}
+            onNextTeardownStep={handleNextTeardownStep}
+          />
         </div>
-      )}
 
-      {/* Subtle Hover Nameplate OR Active Teardown Stage Instruction above Bottom Dock */}
-      {hoveredPart && !dockCollapsed ? (
-        <div className="fixed bottom-[134px] left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3.5 py-1.5 rounded-lg bg-[#121620]/95 border border-white/10 text-xs text-slate-200 whitespace-nowrap shadow-lg">
-          <span className="font-medium text-white">{hoveredPart.meta.name}</span>
-          <span className="mx-2 text-slate-500" aria-hidden="true">
-            ·
-          </span>
-          <span className="text-sky-300">
-            {hoveredPart.isExploded ? 'Click to snap back' : 'Click to dismantle'}
-          </span>
-          <span className="mx-2 text-slate-600 hidden sm:inline" aria-hidden="true">
-            ·
-          </span>
-          <span className="text-slate-400 hidden sm:inline">Double-click to focus</span>
+        {/* Right Docked Panel: Engineering Inspector / Device Overview */}
+        <div
+          className={`${
+            mobilePane === 'inspector' ? 'flex w-full' : 'hidden'
+          } ${
+            showInspectorPanel ? 'lg:flex lg:w-[288px] xl:w-[344px]' : 'lg:hidden'
+          } h-full border-l border-[#272c36] shrink-0 overflow-hidden z-10`}
+        >
+          <InspectorPanel
+            deviceId={activeDevice}
+            deviceName={activeDeviceName}
+            classification={deviceClassification}
+            part={selectedPart}
+            allParts={deviceParts}
+            isExploded={currentSelectedExploded}
+            isIsolated={selectedPart !== null && isolatedPartId === selectedPart.id}
+            onSelectPartId={handleSelectPartId}
+            onClearSelection={handleClearSelection}
+            onFocusPart={handleFocusPart}
+            onToggleDismantle={handleToggleDismantle}
+            onToggleIsolate={handleToggleIsolate}
+            onStepPart={handleStepPart}
+            onClose={() => {
+              if (window.innerWidth < 1024) setMobilePane('viewport');
+              else setShowInspectorPanel(false);
+            }}
+          />
         </div>
-      ) : activeStageMeta && !dockCollapsed ? (
-        <div className="fixed bottom-[134px] left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[min(780px,92vw)] px-4 py-2 rounded-lg bg-[#121620]/95 border border-white/10 text-xs text-slate-200 shadow-lg text-center">
-          <span className="font-mono-tabular text-sky-300 font-medium">
-            Step {teardownStep} of {deviceParts.length}
-          </span>
-          <span className="mx-2 text-slate-500" aria-hidden="true">
-            ·
-          </span>
-          <span className="font-medium text-white">{activeStageMeta.name}</span>
-          {activeStageMeta.teardownStepNote && (
-            <>
-              <span className="mx-2 text-slate-500" aria-hidden="true">
-                —
-              </span>
-              <span className="text-slate-300">{activeStageMeta.teardownStepNote}</span>
-            </>
-          )}
-        </div>
-      ) : null}
-
-      {/* Component Inspector Side Card */}
-      {selectedPart && (
-        <InspectorPanel
-          deviceId={activeDevice}
-          deviceName={activeDeviceName}
-          classification={deviceClassification}
-          part={selectedPart}
-          allParts={deviceParts}
-          isExploded={currentSelectedExploded}
-          isIsolated={isolatedPartId === selectedPart.id}
-          onSelectPartId={handleSelectPartId}
-          onFocusPart={handleFocusPart}
-          onToggleDismantle={handleToggleDismantle}
-          onToggleIsolate={handleToggleIsolate}
-          onStepPart={handleStepPart}
-          onClose={handleCloseInspector}
-        />
-      )}
+      </div>
 
       {/* Reference Sheets & Multi-Angle Modal */}
       {refViewsOpen && (
@@ -524,28 +628,6 @@ export default function App() {
           onClose={() => setRefViewsOpen(false)}
         />
       )}
-
-      {/* Collapsible Bottom Control Dock */}
-      <BottomControlDock
-        explodeValue={explodeValue}
-        onExplodeChange={handleExplodeChange}
-        onExplodeAll={handleExplodeAll}
-        onReassembleAll={handleReassembleAll}
-        xrayMode={xrayMode}
-        onToggleXray={handleToggleXray}
-        onCameraPreset={handleCameraPreset}
-        activeDevice={activeDevice}
-        watchRunning={watchRunning}
-        onToggleWatchRunning={handleToggleWatchRunning}
-        teardownPlaying={teardownPlaying}
-        teardownStep={teardownStep}
-        totalSteps={deviceParts.length}
-        onToggleTeardownPlay={handleToggleTeardownPlay}
-        onPrevTeardownStep={handlePrevTeardownStep}
-        onNextTeardownStep={handleNextTeardownStep}
-        collapsed={dockCollapsed}
-        onToggleCollapsed={() => setDockCollapsed((prev) => !prev)}
-      />
     </div>
   );
 }

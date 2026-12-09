@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createRoundedFrameGeometry,
   createRoundedRectPlate,
   createRoundedRectShape,
+  createTaperedKeycapGeometry,
   type InstanceTransform,
 } from '../geometryHelpers';
 import { createMaterialFactory, finalizePart } from '../materials';
@@ -340,7 +342,7 @@ export function buildLaptop(
     }));
     group.add(
       buildInstancedMesh(
-        factory.trackDisposable(new THREE.BoxGeometry(1, 0.022, 1)),
+        factory.trackDisposable(createTaperedKeycapGeometry(1, 1, 0.024)),
         factory.mattePlastic(0x111827, 0.35),
         keyTransforms
       )
@@ -1258,9 +1260,21 @@ export function buildLaptop(
       'MODEL WS-16 PRO · ILLUSTRATIVE CAD',
       'INPUT: 20V ⎓ 7.0A · 99.9Wh LI-ION'
     );
-    const plateGeo = createRoundedRectPlate(W, D, 0.032, 0.14, 0.008, 0.008);
+    const aluMat = factory.metal(0x475569, 0.3, 0.9, 0.65);
+    const plateGeo = factory.trackDisposable(
+      createRoundedRectPlate(W, D, 0.032, 0.14, 0.008, 0.008)
+    );
     plateGeo.rotateX(-Math.PI / 2);
-    group.add(new THREE.Mesh(plateGeo, factory.metal(0x475569, 0.3, 0.9, 0.65)));
+    group.add(new THREE.Mesh(plateGeo, aluMat));
+
+    // Continuous CNC sidewall tub rising flush to mate with upper palmrest around all corners
+    const tubWallsGeo = factory.trackDisposable(
+      createRoundedFrameGeometry(W, D, 0.14, 0.085, 0.125, 0.008, 0.008, 18)
+    );
+    tubWallsGeo.rotateX(-Math.PI / 2);
+    const tubWalls = new THREE.Mesh(tubWallsGeo, aluMat);
+    tubWalls.position.y = 0.062;
+    group.add(tubWalls);
 
     // Underside face with vent louvers, AO shading & regulatory plate (visible on Bottom View!)
     const bottomFace = new THREE.Mesh(

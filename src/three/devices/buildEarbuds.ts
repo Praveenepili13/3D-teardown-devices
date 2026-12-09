@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createEarbudHeadGeometry,
+  createEarbudTipGeometry,
   createRoundedRectPlate,
   type InstanceTransform,
 } from '../geometryHelpers';
@@ -36,25 +38,41 @@ export function buildEarbuds(
     group.position.copy(leftPos);
 
     const head = new THREE.Mesh(
-      factory.trackDisposable(new THREE.SphereGeometry(0.28, 22, 18)),
+      factory.trackDisposable(createEarbudHeadGeometry()),
       shellMat
     );
     group.add(head);
 
+    const opticalSensor = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.052, 0.052, 0.02, 16)),
+      factory.mattePlastic(0x090d14, 0.25)
+    );
+    opticalSensor.rotation.x = Math.PI / 2;
+    opticalSensor.position.set(0.02, 0.02, -0.23);
+    group.add(opticalSensor);
+
     const stem = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(0.085, 0.072, 0.68, 18)),
+      factory.trackDisposable(new THREE.CylinderGeometry(0.088, 0.068, 0.68, 20)),
       shellMat
     );
-    stem.position.set(0.05, -0.44, 0);
+    stem.position.set(0.05, -0.42, 0);
     stem.rotation.z = 0.16;
     group.add(stem);
 
+    const stemTouchFlat = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.03, 0.34, 0.08)),
+      factory.mattePlastic(0xcbd5e1, 0.32)
+    );
+    stemTouchFlat.position.set(0.01, -0.38, 0.04);
+    stemTouchFlat.rotation.z = 0.16;
+    group.add(stemTouchFlat);
+
     const tip = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(0.14, 0.2, 0.22, 20)),
+      factory.trackDisposable(createEarbudTipGeometry()),
       tipMat
     );
-    tip.rotation.z = Math.PI / 2;
-    tip.position.set(0.26, 0.02, 0.06);
+    tip.rotation.z = -Math.PI / 2;
+    tip.position.set(0.32, 0.02, 0.02);
     group.add(tip);
 
     parts.push(
@@ -103,26 +121,41 @@ export function buildEarbuds(
     const group = new THREE.Group();
     group.position.copy(rightPos);
 
-    const head = new THREE.Mesh(
-      factory.trackDisposable(new THREE.SphereGeometry(0.28, 22, 18)),
-      shellMat
-    );
+    const headGeo = factory.trackDisposable(createEarbudHeadGeometry());
+    headGeo.scale(-1, 1, 1);
+    const head = new THREE.Mesh(headGeo, shellMat);
     group.add(head);
 
+    const opticalSensor = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.052, 0.052, 0.02, 16)),
+      factory.mattePlastic(0x090d14, 0.25)
+    );
+    opticalSensor.rotation.x = Math.PI / 2;
+    opticalSensor.position.set(-0.02, 0.02, -0.23);
+    group.add(opticalSensor);
+
     const stem = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(0.085, 0.072, 0.68, 18)),
+      factory.trackDisposable(new THREE.CylinderGeometry(0.088, 0.068, 0.68, 20)),
       shellMat
     );
-    stem.position.set(-0.05, -0.44, 0);
+    stem.position.set(-0.05, -0.42, 0);
     stem.rotation.z = -0.16;
     group.add(stem);
 
+    const stemTouchFlat = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.03, 0.34, 0.08)),
+      factory.mattePlastic(0xcbd5e1, 0.32)
+    );
+    stemTouchFlat.position.set(-0.01, -0.38, 0.04);
+    stemTouchFlat.rotation.z = -0.16;
+    group.add(stemTouchFlat);
+
     const tip = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(0.14, 0.2, 0.22, 20)),
+      factory.trackDisposable(createEarbudTipGeometry()),
       tipMat
     );
-    tip.rotation.z = -Math.PI / 2;
-    tip.position.set(-0.26, 0.02, 0.06);
+    tip.rotation.z = Math.PI / 2;
+    tip.position.set(-0.32, 0.02, 0.02);
     group.add(tip);
 
     parts.push(
@@ -701,24 +734,36 @@ export function buildEarbuds(
     group.position.set(0, -0.22, 0);
 
     const caseBody = new THREE.Mesh(
-      createRoundedRectPlate(1.98, 1.15, 0.78, 0.34, 0.06, 0.06),
+      factory.trackDisposable(createRoundedRectPlate(1.98, 1.15, 0.82, 0.36, 0.06, 0.06)),
       shellMat
     );
     group.add(caseBody);
 
+    // Molded inner well deck closing top of clamshell body cleanly
+    const wellDeck = new THREE.Mesh(
+      factory.trackDisposable(createRoundedRectPlate(1.76, 0.14, 0.62, 0.24, 0.02, 0.02)),
+      factory.mattePlastic(0xf1f5f9, 0.35)
+    );
+    wellDeck.position.set(0, 0.52, 0);
+    group.add(wellDeck);
+
+    // Hinged lid pivoted cleanly on the rear stainless spring hinge axis (z = -0.34, y = 0.56)
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(0, 0.56, -0.34);
+    lidPivot.rotation.x = -0.28;
     const caseLid = new THREE.Mesh(
-      createRoundedRectPlate(1.98, 0.48, 0.78, 0.34, 0.06, 0.05),
+      factory.trackDisposable(createRoundedRectPlate(1.98, 0.48, 0.82, 0.36, 0.06, 0.05)),
       shellMat
     );
-    caseLid.position.set(0, 0.86, -0.18);
-    caseLid.rotation.x = -0.35;
-    group.add(caseLid);
+    caseLid.position.set(0, 0.22, 0.34);
+    lidPivot.add(caseLid);
+    group.add(lidPivot);
 
     const ledDot = new THREE.Mesh(
       factory.trackDisposable(new THREE.SphereGeometry(0.028, 12, 12)),
       factory.emissive(0x10b981, 0x34d399, 1.4)
     );
-    ledDot.position.set(0, 0.25, 0.4);
+    ledDot.position.set(0, 0.25, 0.42);
     group.add(ledDot);
 
     parts.push(
@@ -943,7 +988,7 @@ export function buildEarbuds(
   // 16. Hinge and Magnetic Lid Mechanism
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.35, -0.22);
+    group.position.set(0, 0.34, -0.34);
 
     const hingePlate = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.88, 0.14, 0.12)),

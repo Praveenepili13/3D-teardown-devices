@@ -26,10 +26,29 @@ export function buildGpu(
     const group = new THREE.Group();
     group.position.set(0, 0.34, 0);
 
-    const shroudGeo = createRoundedRectPlate(L, W, 0.16, 0.12, 0.015, 0.015);
+    const shroudGeo = factory.trackDisposable(
+      createRoundedRectPlate(L, W, 0.16, 0.12, 0.015, 0.015)
+    );
     shroudGeo.rotateX(-Math.PI / 2);
     const shroudMat = factory.metal(0x1e293b, 0.36, 0.78, 0.6);
     group.add(new THREE.Mesh(shroudGeo, shroudMat));
+
+    // Die-cast side & nose wrap-around shroud skirts closing fin-stack perimeter gaps
+    const skirtMat = factory.metal(0x0f172a, 0.38, 0.75);
+    for (const sz of [-(W / 2 - 0.03), W / 2 - 0.03]) {
+      const sideSkirt = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(L - 0.22, 0.42, 0.06)),
+        skirtMat
+      );
+      sideSkirt.position.set(0, -0.22, sz);
+      group.add(sideSkirt);
+    }
+    const noseCap = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.08, 0.42, W - 0.18)),
+      skirtMat
+    );
+    noseCap.position.set(L / 2 - 0.04, -0.22, 0);
+    group.add(noseCap);
 
     // Side accent illuminated trim strip
     const trim = new THREE.Mesh(
@@ -124,7 +143,7 @@ export function buildGpu(
 
     // Copper vapor chamber coldplate centered over GPU die
     const coldplate = new THREE.Mesh(
-      createRoundedRectPlate(0.95, 0.95, 0.06, 0.06, 0.008, 0.008),
+      factory.trackDisposable(createRoundedRectPlate(0.95, 0.95, 0.06, 0.06, 0.008, 0.008)),
       copperMat
     );
     coldplate.rotation.x = Math.PI / 2;
@@ -209,7 +228,9 @@ export function buildGpu(
     group.position.set(-0.35, -0.06, 0);
 
     const pcbTex = createPcbTexture(maxAnisotropy, '#111827', '#334155', '#fbbf24');
-    const pcbGeo = createRoundedRectPlate(2.85, W - 0.14, 0.045, 0.06, 0.004, 0.004);
+    const pcbGeo = factory.trackDisposable(
+      createRoundedRectPlate(2.85, W - 0.14, 0.045, 0.06, 0.004, 0.004)
+    );
     pcbGeo.rotateX(-Math.PI / 2);
     group.add(new THREE.Mesh(pcbGeo, factory.texturedPbr(pcbTex, 0.45, 0.18)));
 
@@ -294,12 +315,12 @@ export function buildGpu(
     pcieTongue.position.set(-0.32, -0.01, -W / 2 + 0.02);
     group.add(pcieTongue);
 
-    // Stainless PCIe DisplayPort / HDMI I/O bracket
+    // Stainless PCIe DisplayPort / HDMI I/O bracket flush at left card edge
     const bracket = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.04, 0.42, W - 0.04)),
+      factory.trackDisposable(new THREE.BoxGeometry(0.05, 0.54, W - 0.06)),
       factory.metal(0xcbd5e1, 0.24, 0.95)
     );
-    bracket.position.set(-1.46, 0.16, 0);
+    bracket.position.set(-1.555, 0.16, 0);
     group.add(bracket);
 
     parts.push(
@@ -438,7 +459,9 @@ export function buildGpu(
     const group = new THREE.Group();
     group.position.set(0, -0.18, 0);
 
-    const plateGeo = createRoundedRectPlate(L, W, 0.045, 0.12, 0.008, 0.008);
+    const plateGeo = factory.trackDisposable(
+      createRoundedRectPlate(L, W, 0.045, 0.12, 0.008, 0.008)
+    );
     plateGeo.rotateX(-Math.PI / 2);
     group.add(new THREE.Mesh(plateGeo, factory.metal(0x334155, 0.32, 0.88, 0.7)));
 

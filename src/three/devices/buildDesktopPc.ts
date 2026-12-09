@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createRoundedFrameGeometry,
   createRoundedRectPlate,
   type InstanceTransform,
 } from '../geometryHelpers';
@@ -28,23 +29,36 @@ export function buildDesktopPc(
   // 1. Outer Side Panel (Tempered Glass) (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(-W / 2 - 0.03, 0, 0);
+    group.position.set(-W / 2 + 0.005, 0, 0);
 
     const glass = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.035, H - 0.14, D - 0.14)),
+      factory.trackDisposable(new THREE.BoxGeometry(0.03, H - 0.14, D - 0.14)),
       factory.glass(0x94a3b8, 0.28, 1.52)
     );
     group.add(glass);
 
     const borderMat = factory.mattePlastic(0x090d14, 0.45);
-    const frameTop = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.04, 0.08, D - 0.14)),
-      borderMat
+    const frameGeo = factory.trackDisposable(
+      createRoundedFrameGeometry(D - 0.02, H - 0.02, 0.04, 0.075, 0.042, 0.004, 0.004, 8)
     );
-    frameTop.position.y = (H - 0.22) / 2;
-    const frameBot = frameTop.clone();
-    frameBot.position.y = -(H - 0.22) / 2;
-    group.add(frameTop, frameBot);
+    frameGeo.rotateY(Math.PI / 2);
+    group.add(new THREE.Mesh(frameGeo, borderMat));
+
+    const screwMat = factory.metal(0x94a3b8, 0.22, 0.94);
+    for (const [sy, sz] of [
+      [H / 2 - 0.14, D / 2 - 0.14],
+      [H / 2 - 0.14, -D / 2 + 0.14],
+      [-H / 2 + 0.14, D / 2 - 0.14],
+      [-H / 2 + 0.14, -D / 2 + 0.14],
+    ]) {
+      const thumb = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 14)),
+        screwMat
+      );
+      thumb.rotation.z = Math.PI / 2;
+      thumb.position.set(-0.02, sy, sz);
+      group.add(thumb);
+    }
 
     parts.push(
       finalizePart(
@@ -93,19 +107,43 @@ export function buildDesktopPc(
     group.position.set(0, 0, 0);
 
     const fasciaMat = factory.mattePlastic(0x161b26, 0.52);
+    const meshMat = factory.mattePlastic(0x090d14, 0.85);
+
     const frontCover = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.04, H - 0.06, 0.12, 0.06, 0.01, 0.01),
+      factory.trackDisposable(createRoundedRectPlate(W, H, 0.1, 0.06, 0.01, 0.01)),
       fasciaMat
     );
-    frontCover.position.set(0, 0, D / 2 + 0.06);
+    frontCover.position.set(0, 0, D / 2 + 0.05);
     group.add(frontCover);
 
+    const frontGrille = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(W - 0.22, H - 0.42, 0.025)),
+      meshMat
+    );
+    frontGrille.position.set(0, 0.05, D / 2 + 0.095);
+    group.add(frontGrille);
+
     const topCover = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.04, 0.1, D - 0.04, 0.06, 0.01, 0.01),
+      factory.trackDisposable(createRoundedRectPlate(W, 0.1, D, 0.06, 0.01, 0.01)),
       fasciaMat
     );
     topCover.position.set(0, H / 2 + 0.05, 0);
     group.add(topCover);
+
+    const topGrille = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(W - 0.28, 0.025, D - 0.36)),
+      meshMat
+    );
+    topGrille.position.set(0, H / 2 + 0.095, -0.05);
+    group.add(topGrille);
+
+    // Mitered L-corner cap joining front and top shrouds seamlessly
+    const miterBridge = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(W - 0.02, 0.1, 0.11)),
+      fasciaMat
+    );
+    miterBridge.position.set(0, H / 2 + 0.048, D / 2 + 0.048);
+    group.add(miterBridge);
 
     parts.push(
       finalizePart(
@@ -215,35 +253,59 @@ export function buildDesktopPc(
     group.position.set(0, 0, 0);
 
     const steelMat = factory.metal(0x1e293b, 0.46, 0.75);
-    // Motherboard tray + right side wall
+    // Internal ATX motherboard tray
     const moboTray = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.05, H - 0.1, D - 0.1)),
+      factory.trackDisposable(new THREE.BoxGeometry(0.05, H - 0.08, D - 0.08)),
       steelMat
     );
     moboTray.position.set(W / 2 - 0.22, 0, 0);
     group.add(moboTray);
 
-    // Rear panel with I/O and PCIe slots
+    // Full right-side stamped steel cable-chamber wall closing right perimeter
+    const rightSideWall = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.04, H, D)),
+      steelMat
+    );
+    rightSideWall.position.set(W / 2 - 0.02, 0, 0);
+    group.add(rightSideWall);
+
+    // Rear panel with I/O and PCIe slots spanning full outer corners
     const rearPanel = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(W - 0.08, H - 0.1, 0.05)),
+      factory.trackDisposable(new THREE.BoxGeometry(W, H, 0.05)),
       steelMat
     );
     rearPanel.position.set(0, 0, -D / 2 + 0.025);
     group.add(rearPanel);
 
-    // Top & Bottom rails
+    // Top & Bottom decks spanning full corner perimeter
     const topDeck = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(W - 0.08, 0.05, D - 0.1)),
+      factory.trackDisposable(new THREE.BoxGeometry(W, 0.05, D)),
       steelMat
     );
-    topDeck.position.set(0, H / 2 - 0.05, 0);
-    const botDeck = topDeck.clone();
-    botDeck.position.set(0, -H / 2 + 0.05, 0);
+    topDeck.position.set(0, H / 2 - 0.025, 0);
+    const botDeck = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(W, 0.05, D)),
+      steelMat
+    );
+    botDeck.position.set(0, -H / 2 + 0.025, 0);
     group.add(topDeck, botDeck);
+
+    // 4 Vertical steel C-pillar corner posts eliminating open corner seams
+    const pillarGeo = factory.trackDisposable(new THREE.BoxGeometry(0.085, H, 0.085));
+    for (const [px, pz] of [
+      [-W / 2 + 0.042, D / 2 - 0.042],
+      [W / 2 - 0.042, D / 2 - 0.042],
+      [-W / 2 + 0.042, -D / 2 + 0.042],
+      [W / 2 - 0.042, -D / 2 + 0.042],
+    ]) {
+      const pillar = new THREE.Mesh(pillarGeo, steelMat);
+      pillar.position.set(px, 0, pz);
+      group.add(pillar);
+    }
 
     // PSU basement shroud
     const shroud = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(W - 0.26, 0.035, D - 0.2)),
+      factory.trackDisposable(new THREE.BoxGeometry(W - 0.24, 0.035, D - 0.12)),
       steelMat
     );
     shroud.position.set(-0.08, -H / 2 + 0.85, 0);

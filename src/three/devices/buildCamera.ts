@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createContouredCameraBodyGeometry,
   createRoundedRectPlate,
   type InstanceTransform,
 } from '../geometryHelpers';
@@ -25,7 +26,7 @@ export function buildCamera(
   // 1. Front Lens Element (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(-0.22, -0.05, 1.18);
+    group.position.set(-0.22, -0.05, 1.08);
 
     const glassGeo = factory.trackDisposable(
       new THREE.SphereGeometry(0.62, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.34)
@@ -93,7 +94,7 @@ export function buildCamera(
   // 2. Lens Barrel (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(-0.22, -0.05, 0.86);
+    group.position.set(-0.22, -0.05, 0.76);
 
     const barrelMat = factory.mattePlastic(0x141820, 0.65);
     const knurlMat = factory.rubber(0x090b10, 0.92);
@@ -108,11 +109,11 @@ export function buildCamera(
     group.add(outerTube);
 
     const rearCollar = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(0.54, 0.48, 0.16, 40)),
+      factory.trackDisposable(new THREE.CylinderGeometry(0.54, 0.48, 0.22, 40)),
       barrelMat
     );
     rearCollar.rotation.x = Math.PI / 2;
-    rearCollar.position.z = -0.28;
+    rearCollar.position.z = -0.3;
     group.add(rearCollar);
 
     const gripRing = new THREE.Mesh(
@@ -124,10 +125,10 @@ export function buildCamera(
     group.add(gripRing);
 
     const bayonet = new THREE.Mesh(
-      factory.trackDisposable(new THREE.RingGeometry(0.37, 0.48, 40)),
+      factory.trackDisposable(new THREE.RingGeometry(0.37, 0.49, 40)),
       chromeMat
     );
-    bayonet.position.z = -0.37;
+    bayonet.position.z = -0.415;
     group.add(bayonet);
 
     const switchPlate = new THREE.Mesh(
@@ -196,7 +197,7 @@ export function buildCamera(
   // 3. Lens Aperture Assembly
   {
     const group = new THREE.Group();
-    group.position.set(-0.22, -0.05, 0.88);
+    group.position.set(-0.22, -0.05, 0.78);
 
     const housingRing = new THREE.Mesh(
       factory.trackDisposable(new THREE.TorusGeometry(0.36, 0.028, 12, 36)),
@@ -270,7 +271,7 @@ export function buildCamera(
   // 4. Focus Mechanism
   {
     const group = new THREE.Group();
-    group.position.set(-0.22, -0.05, 0.68);
+    group.position.set(-0.22, -0.05, 0.62);
 
     const floatGlass = new THREE.Mesh(
       factory.trackDisposable(new THREE.CylinderGeometry(0.34, 0.34, 0.055, 32)),
@@ -619,7 +620,7 @@ export function buildCamera(
   // 9. Viewfinder / EVF Module
   {
     const group = new THREE.Group();
-    group.position.set(-0.22, 0.62, -0.05);
+    group.position.set(-0.22, 0.56, -0.05);
 
     const turret = new THREE.Mesh(
       createRoundedRectPlate(0.68, 0.42, 0.42, 0.08, 0.015, 0.015),
@@ -1130,17 +1131,36 @@ export function buildCamera(
     const gripMat = factory.rubber(0x0b0e14, 0.94);
 
     const mainBody = new THREE.Mesh(
-      createRoundedRectPlate(2.15, 1.42, 0.72, 0.14, 0.03, 0.03),
+      factory.trackDisposable(createContouredCameraBodyGeometry(0.72)),
       bodyMat
     );
+    mainBody.position.x = 0.03;
     group.add(mainBody);
 
-    const grip = new THREE.Mesh(
-      factory.trackDisposable(new THREE.CylinderGeometry(0.32, 0.32, 1.24, 24)),
+    // Vulcanite ergonomic elastomer grip sheath hugging the right contoured handle
+    const gripCover = new THREE.Mesh(
+      factory.trackDisposable(createRoundedRectPlate(0.46, 1.18, 0.34, 0.16, 0.035, 0.035)),
       gripMat
     );
-    grip.position.set(0.76, -0.05, 0.34);
-    group.add(grip);
+    gripCover.position.set(0.84, -0.04, 0.25);
+    group.add(gripCover);
+
+    // Machined stainless camera body bayonet throat ring mating flush with lens barrel
+    const bodyMountRing = new THREE.Mesh(
+      factory.trackDisposable(new THREE.CylinderGeometry(0.51, 0.53, 0.06, 40)),
+      factory.metal(0xcbd5e1, 0.18, 0.96)
+    );
+    bodyMountRing.rotation.x = Math.PI / 2;
+    bodyMountRing.position.set(-0.22, -0.01, 0.365);
+    group.add(bodyMountRing);
+
+    // Sculpted pentaprism bridge collar connecting EVF turret cleanly to body deck
+    const evfBaseCollar = new THREE.Mesh(
+      factory.trackDisposable(createRoundedRectPlate(0.76, 0.16, 0.48, 0.06, 0.02, 0.02)),
+      bodyMat
+    );
+    evfBaseCollar.position.set(-0.22, 0.52, -0.04);
+    group.add(evfBaseCollar);
 
     const screwGeo = factory.trackDisposable(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 8));
     const screwMat = factory.metal(0x64748b, 0.3, 0.9);

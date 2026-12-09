@@ -28,11 +28,11 @@ export function buildController(
   // 1. Front Faceplate Shell (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.24, 0);
+    group.position.set(0, 0.11, 0);
 
     const topGeo = factory.trackDisposable(
       new THREE.ExtrudeGeometry(bodyShape, {
-        depth: 0.2,
+        depth: 0.18,
         bevelEnabled: true,
         bevelSize: 0.055,
         bevelThickness: 0.045,
@@ -51,14 +51,14 @@ export function buildController(
       factory.trackDisposable(new THREE.BoxGeometry(1.15, 0.045, 0.68)),
       factory.mattePlastic(0x0f172a, 0.5)
     );
-    accentTrim.position.set(0, 0.13, -0.08);
+    accentTrim.position.set(0, 0.115, -0.08);
     group.add(accentTrim);
 
     const lightbar = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.86, 0.018, 0.04)),
       factory.emissive(0x0284c7, 0x38bdf8, 1.35)
     );
-    lightbar.position.set(0, 0.155, -0.4);
+    lightbar.position.set(0, 0.14, -0.4);
     group.add(lightbar);
 
     parts.push(
@@ -105,11 +105,11 @@ export function buildController(
   // 2. Rear Shell and Grips (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.26, 0);
+    group.position.set(0, -0.12, 0);
 
     const bottomGeo = factory.trackDisposable(
       new THREE.ExtrudeGeometry(bodyShape, {
-        depth: 0.24,
+        depth: 0.22,
         bevelEnabled: true,
         bevelSize: 0.055,
         bevelThickness: 0.045,
@@ -123,13 +123,30 @@ export function buildController(
     const rearShell = new THREE.Mesh(bottomGeo, factory.mattePlastic(0x161b26, 0.78));
     group.add(rearShell);
 
+    // Matte mid-chassis perimeter bumper skirt closing the handle parting seam cleanly
+    const seamSkirtGeo = factory.trackDisposable(
+      new THREE.ExtrudeGeometry(bodyShape, {
+        depth: 0.06,
+        bevelEnabled: true,
+        bevelSize: 0.06,
+        bevelThickness: 0.015,
+        bevelSegments: 2,
+        curveSegments: 22,
+      })
+    );
+    seamSkirtGeo.rotateX(Math.PI / 2);
+    seamSkirtGeo.center();
+    const seamSkirt = new THREE.Mesh(seamSkirtGeo, factory.mattePlastic(0x090d14, 0.68));
+    seamSkirt.position.y = 0.12;
+    group.add(seamSkirt);
+
     const gripTex = factory.rubber(0x0b0e14, 0.94);
     for (const gx of [-1.25, 1.25]) {
       const pad = new THREE.Mesh(
         factory.trackDisposable(new THREE.BoxGeometry(0.42, 0.06, 0.76)),
         gripTex
       );
-      pad.position.set(gx, -0.15, 0.36);
+      pad.position.set(gx, -0.135, 0.36);
       pad.rotation.y = gx > 0 ? -0.35 : 0.35;
       group.add(pad);
     }
@@ -185,7 +202,7 @@ export function buildController(
   // 3. Action Buttons (ABXY / Menu Caps)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.28, 0);
+    group.position.set(0, 0.2, 0);
 
     const capColors = [
       { pos: [1.05, 0, -0.02], color: 0x10b981 },
@@ -269,7 +286,7 @@ export function buildController(
   // 4. Directional Pad (D-pad)
   {
     const group = new THREE.Group();
-    group.position.set(-1.02, 0.28, -0.2);
+    group.position.set(-1.02, 0.21, -0.2);
 
     const armA = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.36, 0.08, 0.125)),
@@ -330,7 +347,7 @@ export function buildController(
   // 5. Thumbsticks and Sensors
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.22, 0);
+    group.position.set(0, 0.14, 0);
 
     const stemMat = factory.mattePlastic(0x0f172a, 0.42);
     const capMat = factory.rubber(0x1f2937, 0.88);
@@ -500,7 +517,7 @@ export function buildController(
   // 7. Main Logic PCB
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.04, 0.02);
+    group.position.set(0, -0.01, 0.02);
 
     const pcbTex = createPcbTexture(maxAnisotropy, '#093424', '#16a34a', '#d4af37');
     const pcb = new THREE.Mesh(
@@ -689,7 +706,7 @@ export function buildController(
   // 10. Battery Pack
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.1, -0.06);
+    group.position.set(0, -0.075, -0.06);
 
     const battTex = createBatteryLabelTexture(
       maxAnisotropy,
@@ -699,16 +716,16 @@ export function buildController(
       '#34d399'
     );
     const cell = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(1.15, 0.14, 0.72)),
+      factory.trackDisposable(new THREE.BoxGeometry(1.15, 0.1, 0.72)),
       factory.texturedPbr(battTex, 0.42, 0.12)
     );
     group.add(cell);
 
     const cradle = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(1.22, 0.04, 0.78)),
+      factory.trackDisposable(new THREE.BoxGeometry(1.22, 0.035, 0.78)),
       factory.mattePlastic(0x0f172a, 0.65)
     );
-    cradle.position.y = -0.07;
+    cradle.position.y = -0.055;
     group.add(cradle);
 
     parts.push(

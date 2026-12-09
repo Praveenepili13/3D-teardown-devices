@@ -29,14 +29,32 @@ export function buildPrinter3d(
 
     for (const gx of [-1.22, 1.22]) {
       const col = new THREE.Mesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.14, 2.55, 0.24)),
+        factory.trackDisposable(new THREE.BoxGeometry(0.14, 2.74, 0.24)),
         aluDark
       );
-      col.position.set(gx, 0, 0);
+      col.position.set(gx, -0.065, 0);
       group.add(col);
+
+      // CNC L-corner gussets & M5 hex bolts joining gantry solidly to base & top beam
+      for (const gy of [-1.29, 1.15]) {
+        const gusset = new THREE.Mesh(
+          factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.14, 0.28)),
+          factory.metal(0x334155, 0.3, 0.88)
+        );
+        gusset.position.set(gx, gy, 0);
+        group.add(gusset);
+      }
+
+      // Top V-slot ABS end cap
+      const endCap = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.145, 0.025, 0.245)),
+        plasticMat
+      );
+      endCap.position.set(gx, 1.36, 0);
+      group.add(endCap);
     }
     const topBar = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(2.58, 0.14, 0.16)),
+      factory.trackDisposable(new THREE.BoxGeometry(2.62, 0.14, 0.18)),
       aluDark
     );
     topBar.position.set(0, 1.28, 0);
@@ -95,6 +113,22 @@ export function buildPrinter3d(
       );
       rail.position.set(bx, 0, 0);
       group.add(rail);
+
+      for (const ez of [-1.285, 1.285]) {
+        const cap = new THREE.Mesh(
+          factory.trackDisposable(new THREE.BoxGeometry(0.185, 0.185, 0.025)),
+          plasticMat
+        );
+        cap.position.set(bx, 0, ez);
+        group.add(cap);
+
+        const foot = new THREE.Mesh(
+          factory.trackDisposable(new THREE.CylinderGeometry(0.08, 0.095, 0.1, 14)),
+          factory.rubber(0x0b0e14, 0.92)
+        );
+        foot.position.set(bx, -0.13, ez * 0.88);
+        group.add(foot);
+      }
     }
     const cross = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(2.44, 0.18, 0.24)),
@@ -103,7 +137,7 @@ export function buildPrinter3d(
     group.add(cross);
 
     const elecBox = new THREE.Mesh(
-      createRoundedRectPlate(1.25, 0.28, 1.9, 0.04, 0.008, 0.008),
+      factory.trackDisposable(createRoundedRectPlate(1.25, 0.28, 1.9, 0.04, 0.008, 0.008)),
       factory.mattePlastic(0x111827, 0.65)
     );
     elecBox.position.set(-0.45, -0.18, 0);
@@ -297,10 +331,10 @@ export function buildPrinter3d(
 
     for (const zx of [-1.06, 1.06]) {
       const lead = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.032, 0.032, 2.38, 14)),
+        factory.trackDisposable(new THREE.CylinderGeometry(0.032, 0.032, 2.48, 14)),
         steelMat
       );
-      lead.position.set(zx, -0.05, 0.06);
+      lead.position.set(zx, -0.07, 0.06);
       group.add(lead);
 
       const nut = new THREE.Mesh(
@@ -309,6 +343,13 @@ export function buildPrinter3d(
       );
       nut.position.set(zx, -0.1, 0.06);
       group.add(nut);
+
+      const topBearing = new THREE.Mesh(
+        factory.trackDisposable(new THREE.BoxGeometry(0.16, 0.08, 0.14)),
+        factory.metal(0x334155, 0.3, 0.88)
+      );
+      topBearing.position.set(zx, 1.18, 0.06);
+      group.add(topBearing);
     }
 
     parts.push(
@@ -815,11 +856,18 @@ export function buildPrinter3d(
     group.position.set(-0.62, 3.35, -0.15);
 
     const arm = new THREE.Mesh(
-      factory.trackDisposable(new THREE.BoxGeometry(0.12, 0.35, 0.48)),
+      factory.trackDisposable(new THREE.BoxGeometry(0.12, 0.38, 0.48)),
       plasticMat
     );
     arm.position.set(0, -0.14, 0.14);
     group.add(arm);
+
+    const clampFoot = new THREE.Mesh(
+      factory.trackDisposable(new THREE.BoxGeometry(0.24, 0.08, 0.26)),
+      factory.metal(0x334155, 0.32, 0.86)
+    );
+    clampFoot.position.set(0, -0.18, 0);
+    group.add(clampFoot);
 
     const spoolFlangeMat = factory.mattePlastic(0x1e293b, 0.55);
     for (const sz of [-0.14, 0.14]) {

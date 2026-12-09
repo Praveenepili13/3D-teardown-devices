@@ -35,7 +35,7 @@ export function buildDrone(
   // 1. Tri-Blade Propellers (4x) + Serrated Lock Nuts
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.42, 0);
+    group.position.set(0, 0.34, 0);
 
     const bladeGeo = factory.trackDisposable(createPropellerBladeGeometry(0.92, 0.18));
     const bladeMat = factory.mattePlastic(0x1e293b, 0.34);
@@ -125,9 +125,11 @@ export function buildDrone(
   // 2. Aerodynamic Upper Canopy Shell + GPS Patch Module (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.22, 0);
+    group.position.set(0, 0.165, 0);
 
-    const canopyGeo = createRoundedRectPlate(0.98, 1.85, 0.24, 0.26, 0.05, 0.05);
+    const canopyGeo = factory.trackDisposable(
+      createRoundedRectPlate(0.98, 1.85, 0.22, 0.26, 0.05, 0.05)
+    );
     canopyGeo.rotateX(-Math.PI / 2);
     group.add(new THREE.Mesh(canopyGeo, carbonMat));
 
@@ -200,7 +202,7 @@ export function buildDrone(
   // 3. 4x Brushless Motors with 48 Instanced Copper Stator Poles & 16 Hex Bolts
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.14, 0);
+    group.position.set(0, 0.12, 0);
 
     const bellMat = factory.metal(0x475569, 0.22, 0.94, 0.6);
     const copperMat = factory.metal(0xc26d2d, 0.26, 0.92);
@@ -214,10 +216,10 @@ export function buildDrone(
       motor.position.set(mx, 0, mz);
 
       const flange = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 24)),
+        factory.trackDisposable(new THREE.CylinderGeometry(0.2, 0.22, 0.045, 24)),
         bellMat
       );
-      flange.position.y = -0.06;
+      flange.position.y = -0.058;
       motor.add(flange);
 
       const core = new THREE.Mesh(
@@ -534,24 +536,35 @@ export function buildDrone(
     const group = new THREE.Group();
     group.position.set(0, -0.02, 0);
 
-    const plateGeo = createRoundedRectPlate(0.92, 1.78, 0.05, 0.16, 0.008, 0.008);
+    const plateGeo = factory.trackDisposable(
+      createRoundedRectPlate(0.92, 1.78, 0.05, 0.16, 0.008, 0.008)
+    );
     plateGeo.rotateX(-Math.PI / 2);
     group.add(new THREE.Mesh(plateGeo, carbonMat));
 
+    const armGeo = factory.trackDisposable(
+      createRoundedRectPlate(0.18, 1.92, 0.055, 0.08, 0.008, 0.008)
+    );
+    armGeo.rotateX(-Math.PI / 2);
+
     for (const [mx, mz] of MOTOR_COORDS) {
-      const arm = new THREE.Mesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.18, 0.055, 1.85)),
-        carbonMat
-      );
-      arm.position.set(mx * 0.5, 0.02, mz * 0.5);
+      const arm = new THREE.Mesh(armGeo, carbonMat);
+      arm.position.set(mx * 0.5, 0.032, mz * 0.5);
       arm.rotation.y = Math.atan2(mx, mz);
       group.add(arm);
 
+      const motorPod = new THREE.Mesh(
+        factory.trackDisposable(new THREE.CylinderGeometry(0.24, 0.24, 0.065, 24)),
+        carbonMat
+      );
+      motorPod.position.set(mx, 0.032, mz);
+      group.add(motorPod);
+
       const foot = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.06, 0.08, 0.22, 14)),
+        factory.trackDisposable(new THREE.CylinderGeometry(0.06, 0.08, 0.2, 14)),
         factory.rubber(0x0f172a, 0.9)
       );
-      foot.position.set(mx, -0.1, mz);
+      foot.position.set(mx, -0.09, mz);
       group.add(foot);
     }
 
@@ -566,10 +579,10 @@ export function buildDrone(
       [0.36, 0],
     ]) {
       const post = new THREE.Mesh(
-        factory.trackDisposable(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 12)),
+        factory.trackDisposable(new THREE.CylinderGeometry(0.03, 0.03, 0.17, 12)),
         standoffMat
       );
-      post.position.set(sx, 0.14, sz);
+      post.position.set(sx, 0.095, sz);
       group.add(post);
 
       screwTransforms.push({ x: sx, y: -0.035, z: sz });

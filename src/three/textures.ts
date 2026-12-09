@@ -38,14 +38,14 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
 export function createOledScreenTexture(anisotropy: number): THREE.CanvasTexture {
   const [canvas, ctx] = createCanvas(512, 1024);
   const bg = ctx.createLinearGradient(0, 0, 512, 1024);
-  bg.addColorStop(0, '#050811');
-  bg.addColorStop(0.45, '#0c172a');
-  bg.addColorStop(1, '#070d18');
+  bg.addColorStop(0, '#07090e');
+  bg.addColorStop(0.5, '#0e1623');
+  bg.addColorStop(1, '#080b10');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 1024);
 
-  // Fine AMOLED subpixel diamond matrix hint
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+  // Subtle AMOLED subpixel grid lines
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
   ctx.lineWidth = 1;
   for (let x = 24; x < 512; x += 24) {
     ctx.beginPath();
@@ -60,42 +60,37 @@ export function createOledScreenTexture(anisotropy: number): THREE.CanvasTexture
     ctx.stroke();
   }
 
-  // Dynamic Island pill & status bar icons
-  ctx.fillStyle = '#010205';
+  // Top camera cutout
+  ctx.fillStyle = '#020305';
   ctx.beginPath();
   ctx.roundRect(176, 30, 160, 38, 19);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Crisp lock-screen clock / calibration telemetry readout
-  ctx.fillStyle = '#f8fafc';
+  // Crisp lock-screen telemetry readout
+  ctx.fillStyle = '#e2e8f0';
   ctx.font = '700 84px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('10:42', 256, 200);
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
   ctx.font = '500 20px sans-serif';
-  ctx.fillText('LTPO 1–120 Hz · HDR10+', 256, 236);
+  ctx.fillText('LTPO OLED · 1–120 Hz', 256, 236);
 
-  // Central optical alignment & gamut rings
-  const ringGrad = ctx.createLinearGradient(120, 340, 392, 620);
-  ringGrad.addColorStop(0, '#38bdf8');
-  ringGrad.addColorStop(0.5, '#818cf8');
-  ringGrad.addColorStop(1, '#34d399');
-  ctx.strokeStyle = ringGrad;
-  ctx.lineWidth = 3;
+  // Optical alignment reticle
+  ctx.strokeStyle = 'rgba(249, 115, 22, 0.68)';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.arc(256, 495, 130, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(248, 250, 252, 0.2)';
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.18)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(256, 495, 175, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Crosshair ticks
   for (let a = 0; a < 12; a++) {
     const ang = (a / 12) * Math.PI * 2;
     ctx.beginPath();
@@ -104,27 +99,25 @@ export function createOledScreenTexture(anisotropy: number): THREE.CanvasTexture
     ctx.stroke();
   }
 
-  // Under-display ultrasonic fingerprint target
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-  ctx.lineWidth = 2;
+  // Ultrasonic fingerprint zone
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.lineWidth = 1.5;
   for (let r = 12; r <= 36; r += 8) {
     ctx.beginPath();
     ctx.arc(256, 815, r, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Spectrum calibration bar
-  const barGrad = ctx.createLinearGradient(86, 0, 426, 0);
-  barGrad.addColorStop(0, '#38bdf8');
-  barGrad.addColorStop(0.35, '#818cf8');
-  barGrad.addColorStop(0.7, '#34d399');
-  barGrad.addColorStop(1, '#fbbf24');
-  ctx.fillStyle = barGrad;
-  ctx.fillRect(86, 910, 340, 8);
+  // Color gamut bars
+  const cols = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#38bdf8'];
+  cols.forEach((c, idx) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(106 + idx * 62, 910, 52, 7);
+  });
 
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
   ctx.font = '600 17px monospace';
-  ctx.fillText('2796 × 1290 · 460 PPI · DCI-P3', 256, 948);
+  ctx.fillText('DISPLAY CALIBRATION MATRIX', 256, 948);
 
   return makeTexture(canvas, anisotropy, true);
 }
@@ -139,55 +132,125 @@ export function createPcbTexture(
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Fine copper trace routing lines
+  // Fiberglass FR-4 weave micro-grid for realistic PCB surface depth
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+  for (let x = 0; x < 512; x += 8) {
+    ctx.fillRect(x, 0, 2, 512);
+  }
+  for (let y = 0; y < 512; y += 8) {
+    ctx.fillRect(0, y, 512, 2);
+  }
+
+  // Internal copper ground-plane pours
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+  ctx.fillRect(28, 28, 188, 196);
+  ctx.fillRect(284, 244, 198, 224);
+
+  // Differential high-speed 45-degree PCB traces
   ctx.strokeStyle = traceHex;
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 42; i++) {
-    const startX = ((i * 37) % 480) + 16;
-    const startY = ((i * 53) % 480) + 16;
-    const midX = startX + ((i % 2 === 0 ? 1 : -1) * 48);
-    const endY = startY + ((i % 3 === 0 ? 1 : -1) * 72);
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 52; i++) {
+    const startX = ((i * 37) % 468) + 22;
+    const startY = ((i * 53) % 468) + 22;
+    const dx = (i % 2 === 0 ? 1 : -1) * 44;
+    const dy = (i % 3 === 0 ? 1 : -1) * 62;
     ctx.beginPath();
     ctx.moveTo(startX, startY);
-    ctx.lineTo(midX, startY);
-    ctx.lineTo(midX + 20, endY);
+    ctx.lineTo(startX + dx, startY);
+    ctx.lineTo(startX + dx + 22, startY + dy);
     ctx.stroke();
   }
 
-  // Parallel bus lines
-  ctx.lineWidth = 1.2;
-  for (let b = 0; b < 8; b++) {
+  // Parallel data bus lanes
+  ctx.lineWidth = 1.25;
+  for (let b = 0; b < 10; b++) {
     ctx.beginPath();
-    ctx.moveTo(40 + b * 6, 60);
-    ctx.lineTo(40 + b * 6, 260);
-    ctx.lineTo(130 + b * 6, 350);
-    ctx.lineTo(130 + b * 6, 460);
+    ctx.moveTo(42 + b * 5.5, 58);
+    ctx.lineTo(42 + b * 5.5, 250);
+    ctx.lineTo(128 + b * 5.5, 336);
+    ctx.lineTo(128 + b * 5.5, 456);
     ctx.stroke();
   }
 
-  // Gold plated test pads & vias
-  ctx.fillStyle = padHex;
-  for (let v = 0; v < 56; v++) {
+  // Dense micro SMD passive MLCC capacitors & resistors (0402 / 0603)
+  for (let m = 0; m < 76; m++) {
+    const mx = ((m * 61 + 31) % 440) + 34;
+    const my = ((m * 89 + 41) % 440) + 34;
+    const horiz = m % 2 === 0;
+    const isResistor = m % 3 === 0;
+    const bodyCol = isResistor ? '#11161d' : '#9b7b52';
+
+    if (horiz) {
+      ctx.fillStyle = '#b6c0cc';
+      ctx.fillRect(mx - 6, my - 2.5, 12, 5);
+      ctx.fillStyle = bodyCol;
+      ctx.fillRect(mx - 3.5, my - 2.5, 7, 5);
+    } else {
+      ctx.fillStyle = '#b6c0cc';
+      ctx.fillRect(mx - 2.5, my - 6, 5, 12);
+      ctx.fillStyle = bodyCol;
+      ctx.fillRect(mx - 2.5, my - 3.5, 5, 7);
+    }
+  }
+
+  // Micro QFN / SOIC surface-mount logic packages with silver pins
+  for (let q = 0; q < 7; q++) {
+    const qx = ((q * 137 + 64) % 360) + 74;
+    const qy = ((q * 193 + 82) % 360) + 74;
+    const qw = 26 + (q % 3) * 8;
+    const qh = 22 + ((q + 1) % 2) * 8;
+
+    ctx.fillStyle = '#9aa3b2';
+    for (let p = 3; p < qw - 3; p += 5) {
+      ctx.fillRect(qx + p, qy - 2, 2.5, qh + 4);
+    }
+    ctx.fillStyle = '#12151b';
+    ctx.fillRect(qx, qy, qw, qh);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
+    ctx.beginPath();
+    ctx.arc(qx + 4, qy + 4, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gold plated via stitching & test pads
+  for (let v = 0; v < 64; v++) {
     const vx = ((v * 79 + 24) % 472) + 20;
     const vy = ((v * 113 + 30) % 472) + 20;
+    ctx.fillStyle = padHex;
     ctx.beginPath();
-    ctx.arc(vx, vy, 3.2, 0, Math.PI * 2);
+    ctx.arc(vx, vy, 2.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#071310';
     ctx.beginPath();
-    ctx.arc(vx, vy, 1.3, 0, Math.PI * 2);
+    ctx.arc(vx, vy, 1.15, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = padHex;
   }
 
-  // Silkscreen reference markings
-  ctx.strokeStyle = 'rgba(241, 245, 249, 0.35)';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(18, 18, 476, 476);
-  ctx.fillStyle = 'rgba(241, 245, 249, 0.55)';
-  ctx.font = '600 13px monospace';
-  ctx.fillText('REV 4.2 // 10-LAYER HDI', 28, 38);
-  ctx.fillText('U101  J204  TP12', 28, 488);
+  // Grounded screw keepout pads in corners
+  for (const [kx, ky] of [
+    [22, 22],
+    [490, 22],
+    [22, 490],
+    [490, 490],
+  ]) {
+    ctx.fillStyle = padHex;
+    ctx.beginPath();
+    ctx.arc(kx, ky, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#071310';
+    ctx.beginPath();
+    ctx.arc(kx, ky, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Clean PCB silkscreen identifiers
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.28)';
+  ctx.lineWidth = 1.25;
+  ctx.strokeRect(14, 14, 484, 484);
+  ctx.fillStyle = 'rgba(241, 245, 249, 0.62)';
+  ctx.font = '600 12px monospace';
+  ctx.fillText('MULTI-LAYER HDI · 94V-0', 38, 30);
+  ctx.fillText('U101  R204  C118  J3  TP9', 38, 494);
 
   return makeTexture(canvas, anisotropy, true);
 }
@@ -197,55 +260,69 @@ export function createBatteryLabelTexture(
   title: string,
   rating: string,
   sub: string,
-  accentColor = '#38bdf8'
+  accentColor = '#f97316'
 ): THREE.CanvasTexture {
   const [canvas, ctx] = createCanvas(512, 512);
-  ctx.fillStyle = '#181c24';
+  ctx.fillStyle = '#1b1f26';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Brushed foil micro lines
-  ctx.fillStyle = 'rgba(255,255,255,0.02)';
+  // Subtle foil pouch seam shading & crease bands
+  const foilGrad = ctx.createLinearGradient(0, 0, 512, 512);
+  foilGrad.addColorStop(0, 'rgba(255,255,255,0.04)');
+  foilGrad.addColorStop(0.5, 'rgba(0,0,0,0.02)');
+  foilGrad.addColorStop(1, 'rgba(0,0,0,0.18)');
+  ctx.fillStyle = foilGrad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.016)';
   for (let y = 0; y < 512; y += 3) {
     ctx.fillRect(0, y, 512, 1);
   }
 
-  // Technical border
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+  // Foil crimp perimeter seam
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(26, 26, 460, 460);
+  ctx.strokeRect(22, 22, 468, 468);
 
   ctx.fillStyle = accentColor;
-  ctx.fillRect(48, 56, 80, 6);
+  ctx.fillRect(46, 54, 72, 5);
 
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 32px sans-serif';
-  ctx.fillText(title, 48, 112);
+  ctx.fillStyle = '#e8ecf2';
+  ctx.font = '700 30px sans-serif';
+  ctx.fillText(title, 46, 108);
 
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 24px monospace';
-  ctx.fillText(rating, 48, 164);
+  ctx.fillStyle = '#c5cdd8';
+  ctx.font = '600 22px monospace';
+  ctx.fillText(rating, 46, 156);
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '500 17px monospace';
-  ctx.fillText(sub, 48, 206);
+  ctx.fillStyle = '#8b95a5';
+  ctx.font = '500 16px monospace';
+  ctx.fillText(sub, 46, 196);
 
-  // Polarity & compliance icons drawn procedurally
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(48, 370, 58, 58);
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '700 26px sans-serif';
-  ctx.fillText('CE', 58, 408);
+  // Authentic cell traceability barcode lines
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+  for (let b = 0; b < 32; b++) {
+    const bw = (b * 7) % 3 === 0 ? 4 : 2;
+    ctx.fillRect(46 + b * 7, 236, bw, 36);
+  }
+
+  // Compliance stamps
+  ctx.strokeStyle = '#687385';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(46, 372, 56, 54);
+  ctx.fillStyle = '#8b95a5';
+  ctx.font = '700 24px sans-serif';
+  ctx.fillText('CE', 56, 408);
 
   ctx.beginPath();
-  ctx.arc(154, 399, 28, 0, Math.PI * 2);
+  ctx.arc(150, 399, 26, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.font = '700 22px monospace';
-  ctx.fillText('Li', 142, 407);
+  ctx.font = '700 20px monospace';
+  ctx.fillText('Li', 139, 406);
 
-  ctx.fillStyle = '#64748b';
-  ctx.font = '500 14px monospace';
-  ctx.fillText('DO NOT PUNCTURE OR INCINERATE', 48, 458);
+  ctx.fillStyle = '#6b7587';
+  ctx.font = '500 13px monospace';
+  ctx.fillText('DO NOT PUNCTURE · RECYCLE PROPERLY', 46, 458);
 
   return makeTexture(canvas, anisotropy, true);
 }
@@ -255,15 +332,13 @@ export function createWatchDialTexture(anisotropy: number): THREE.CanvasTexture 
   const cx = 512;
   const cy = 512;
 
-  // Radial sunburst deep midnight blue dial
   const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 500);
-  grad.addColorStop(0, '#172a45');
-  grad.addColorStop(0.65, '#0c192c');
-  grad.addColorStop(1, '#070f1c');
+  grad.addColorStop(0, '#162842');
+  grad.addColorStop(0.65, '#0c182a');
+  grad.addColorStop(1, '#070e1a');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 1024);
 
-  // Fine guilloche radial rays
   ctx.save();
   ctx.translate(cx, cy);
   for (let i = 0; i < 180; i++) {
@@ -277,7 +352,6 @@ export function createWatchDialTexture(anisotropy: number): THREE.CanvasTexture 
   }
   ctx.restore();
 
-  // Outer minute railroad track
   ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -300,7 +374,6 @@ export function createWatchDialTexture(anisotropy: number): THREE.CanvasTexture 
     ctx.stroke();
   }
 
-  // Sub-seconds dial at 6 o'clock
   const subY = cy + 175;
   ctx.fillStyle = '#091322';
   ctx.beginPath();
@@ -320,7 +393,6 @@ export function createWatchDialTexture(anisotropy: number): THREE.CanvasTexture 
     ctx.stroke();
   }
 
-  // Crisp horological dial typography
   ctx.fillStyle = '#e2e8f0';
   ctx.font = '600 26px serif';
   ctx.textAlign = 'center';
@@ -336,7 +408,7 @@ export function createWatchBezelTexture(anisotropy: number): THREE.CanvasTexture
   const [canvas, ctx] = createCanvas(1024, 1024);
   const cx = 512;
   const cy = 512;
-  ctx.fillStyle = '#111622';
+  ctx.fillStyle = '#14171f';
   ctx.fillRect(0, 0, 1024, 1024);
 
   ctx.fillStyle = '#e2e8f0';
@@ -378,22 +450,22 @@ export function createWatchBezelTexture(anisotropy: number): THREE.CanvasTexture
 
 export function createCarbonFiberTexture(anisotropy: number): THREE.CanvasTexture {
   const [canvas, ctx] = createCanvas(256, 256);
-  ctx.fillStyle = '#131720';
+  ctx.fillStyle = '#14171d';
   ctx.fillRect(0, 0, 256, 256);
 
-  const cell = 16;
+  const cell = 14;
   for (let y = 0; y < 256; y += cell) {
     for (let x = 0; x < 256; x += cell) {
       const parity = ((x / cell) + (y / cell)) % 2 === 0;
       const g = ctx.createLinearGradient(x, y, x + cell, y + cell);
       if (parity) {
-        g.addColorStop(0, '#1e2430');
-        g.addColorStop(0.5, '#2b3344');
-        g.addColorStop(1, '#141922');
+        g.addColorStop(0, '#1e222a');
+        g.addColorStop(0.5, '#2b313d');
+        g.addColorStop(1, '#14181e');
       } else {
-        g.addColorStop(0, '#10141c');
-        g.addColorStop(0.5, '#19202b');
-        g.addColorStop(1, '#0c1017');
+        g.addColorStop(0, '#101318');
+        g.addColorStop(0.5, '#191e26');
+        g.addColorStop(1, '#0c0f13');
       }
       ctx.fillStyle = g;
       ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
@@ -403,7 +475,7 @@ export function createCarbonFiberTexture(anisotropy: number): THREE.CanvasTextur
   const tex = makeTexture(canvas, anisotropy, true);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 4);
+  tex.repeat.set(5, 5);
   return tex;
 }
 
@@ -415,35 +487,40 @@ export function createSiliconDieTexture(
   const [canvas, ctx] = createCanvas(512, 512);
   const grad = ctx.createLinearGradient(0, 0, 512, 512);
   grad.addColorStop(0, tintA);
-  grad.addColorStop(0.5, '#1e293b');
+  grad.addColorStop(0.5, '#1b2230');
   grad.addColorStop(1, tintB);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Lithography shader/core macro blocks
-  const cols = 8;
-  const rows = 8;
+  // Micro-lithography compute & SRAM cache macro blocks
+  const cols = 10;
+  const rows = 10;
   const cw = 440 / cols;
   const ch = 440 / rows;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const shade = (r + c) % 2 === 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(167, 139, 250, 0.18)';
+      const shade =
+        (r + c) % 3 === 0
+          ? 'rgba(148, 163, 184, 0.24)'
+          : (r + c) % 2 === 0
+          ? 'rgba(56, 189, 248, 0.18)'
+          : 'rgba(167, 139, 250, 0.15)';
       ctx.fillStyle = shade;
-      ctx.fillRect(36 + c * cw + 3, 36 + r * ch + 3, cw - 6, ch - 6);
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
+      ctx.fillRect(36 + c * cw + 2, 36 + r * ch + 2, cw - 4, ch - 4);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(36 + c * cw + 3, 36 + r * ch + 3, cw - 6, ch - 6);
+      ctx.strokeRect(36 + c * cw + 2, 36 + r * ch + 2, cw - 4, ch - 4);
     }
   }
 
-  // Die perimeter bond pads
-  ctx.fillStyle = '#fbbf24';
-  for (let i = 0; i < 24; i++) {
-    const p = 24 + i * 19.5;
-    ctx.fillRect(p, 10, 8, 12);
-    ctx.fillRect(p, 490, 8, 12);
-    ctx.fillRect(10, p, 12, 8);
-    ctx.fillRect(490, p, 12, 8);
+  // Gold perimeter wire-bond / flip-chip pads
+  ctx.fillStyle = '#d4af37';
+  for (let i = 0; i < 28; i++) {
+    const p = 22 + i * 16.8;
+    ctx.fillRect(p, 10, 7, 10);
+    ctx.fillRect(p, 492, 7, 10);
+    ctx.fillRect(10, p, 10, 7);
+    ctx.fillRect(492, p, 10, 7);
   }
 
   return makeTexture(canvas, anisotropy, true);
@@ -453,10 +530,9 @@ export function createTouchDigitizerTexture(anisotropy: number): THREE.CanvasTex
   const [canvas, ctx] = createCanvas(512, 1024);
   ctx.clearRect(0, 0, 512, 1024);
 
-  // Subtle translucent ITO capacitive diamond sensor grid
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
   ctx.lineWidth = 1;
-  const step = 32;
+  const step = 28;
   for (let y = -512; y < 1536; y += step) {
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -469,8 +545,7 @@ export function createTouchDigitizerTexture(anisotropy: number): THREE.CanvasTex
     ctx.stroke();
   }
 
-  // Gold edge routing bus lines along bezel perimeter
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.52)';
+  ctx.strokeStyle = 'rgba(217, 119, 6, 0.55)';
   ctx.lineWidth = 3;
   ctx.strokeRect(12, 12, 488, 1000);
 
@@ -480,14 +555,13 @@ export function createTouchDigitizerTexture(anisotropy: number): THREE.CanvasTex
 export function createLaptopDisplayTexture(anisotropy: number): THREE.CanvasTexture {
   const [canvas, ctx] = createCanvas(1024, 640);
   const bg = ctx.createLinearGradient(0, 0, 1024, 640);
-  bg.addColorStop(0, '#070b14');
-  bg.addColorStop(0.55, '#0f172a');
-  bg.addColorStop(1, '#08101c');
+  bg.addColorStop(0, '#0a0c10');
+  bg.addColorStop(0.55, '#121822');
+  bg.addColorStop(1, '#0b0e14');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1024, 640);
 
-  // Subtle CAD viewport grid
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
   ctx.lineWidth = 1;
   for (let x = 32; x < 1024; x += 32) {
     ctx.beginPath();
@@ -502,37 +576,34 @@ export function createLaptopDisplayTexture(anisotropy: number): THREE.CanvasText
     ctx.stroke();
   }
 
-  // Top studio title bar
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.fillStyle = 'rgba(20, 24, 31, 0.92)';
   ctx.fillRect(0, 0, 1024, 42);
   ctx.fillStyle = '#e2e8f0';
   ctx.font = '600 18px sans-serif';
-  ctx.fillText('16.0" Mini-LED · 3456 × 2234 · 120 Hz ProMotion', 28, 27);
+  ctx.fillText('DISPLAY CALIBRATION VIEW · DCI-P3', 28, 27);
 
-  // Center thermal/CAD calibration rings
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+  ctx.strokeStyle = 'rgba(249, 115, 22, 0.68)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.arc(512, 330, 145, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.2)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(512, 330, 195, 0, Math.PI * 2);
   ctx.stroke();
 
-  // P3 color gamut bars
-  const colors = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#f87171'];
+  const colors = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#38bdf8'];
   colors.forEach((c, idx) => {
     ctx.fillStyle = c;
-    ctx.fillRect(362 + idx * 62, 540, 52, 10);
+    ctx.fillRect(362 + idx * 62, 540, 52, 8);
   });
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 16px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('1,600 NITS PEAK · 100% DCI-P3 · 10-BIT PANEL', 512, 585);
+  ctx.fillText('WIDE GAMUT · HIGH CONTRAST CALIBRATION', 512, 585);
 
   return makeTexture(canvas, anisotropy, true);
 }
@@ -543,47 +614,55 @@ export function createBottomPlateTexture(
   ratingLine: string
 ): THREE.CanvasTexture {
   const [canvas, ctx] = createCanvas(1024, 640);
-  ctx.fillStyle = '#1b2230';
+  ctx.fillStyle = '#1b2028';
   ctx.fillRect(0, 0, 1024, 640);
 
-  // Subtle brushed aluminum grain + perimeter AO darkening
   const ao = ctx.createRadialGradient(512, 320, 160, 512, 320, 620);
-  ao.addColorStop(0, 'rgba(255,255,255,0.03)');
+  ao.addColorStop(0, 'rgba(255,255,255,0.025)');
   ao.addColorStop(1, 'rgba(0,0,0,0.34)');
   ctx.fillStyle = ao;
   ctx.fillRect(0, 0, 1024, 640);
 
-  // Dual cooling intake vent louvers
-  ctx.fillStyle = '#090d14';
+  // Cooling intake louver slits
+  ctx.fillStyle = '#090c10';
   for (let col = 0; col < 18; col++) {
     ctx.fillRect(150 + col * 16, 110, 8, 88);
     ctx.fillRect(590 + col * 16, 110, 8, 88);
   }
 
-  // Laser-etched regulatory markings & serial plate
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
   ctx.lineWidth = 2;
   ctx.strokeRect(360, 440, 304, 115);
-  ctx.fillStyle = 'rgba(203, 213, 225, 0.65)';
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.68)';
   ctx.font = '600 18px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(modelCode, 512, 478);
   ctx.fillStyle = 'rgba(148, 163, 184, 0.62)';
   ctx.font = '500 15px monospace';
   ctx.fillText(ratingLine, 512, 508);
-  ctx.fillText('CE  ·  FCC  ·  RoHS COMPLIANT', 512, 536);
+  ctx.fillText('CE  ·  FCC  ·  RoHS', 512, 536);
 
   return makeTexture(canvas, anisotropy, true);
 }
 
+/** Fine directional brushed-metal micro-grain map (linear data map for roughness + bump) */
 export function createBrushedRoughnessMap(anisotropy: number): THREE.CanvasTexture {
   const [canvas, ctx] = createCanvas(256, 256);
-  ctx.fillStyle = '#787878';
+  ctx.fillStyle = '#b8b8b8';
   ctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 2) {
-    const v = 104 + ((y * 37) % 44);
-    ctx.fillStyle = `rgb(${v},${v},${v})`;
+  for (let y = 0; y < 256; y++) {
+    const streak = 148 + ((y * 47 + ((y >> 2) * 19)) % 68);
+    ctx.fillStyle = `rgb(${streak},${streak},${streak})`;
     ctx.fillRect(0, y, 256, 1);
+  }
+  // Subtle cross micro-variation so light doesn't band cleanly like plastic
+  for (let i = 0; i < 420; i++) {
+    const x = (i * 97) % 256;
+    const y = (i * 53) % 256;
+    const w = 18 + (i % 40);
+    const v = 135 + (i % 80);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    ctx.fillRect(x, y, w, 1);
   }
   const tex = makeTexture(canvas, anisotropy, false);
   tex.wrapS = THREE.RepeatWrapping;
@@ -592,3 +671,46 @@ export function createBrushedRoughnessMap(anisotropy: number): THREE.CanvasTextu
   return tex;
 }
 
+/** Injection-molded / bead-blasted matte polymer micro-stipple map */
+export function createPlasticStippleMap(anisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(256, 256);
+  const img = ctx.createImageData(256, 256);
+  const d = img.data;
+  let seed = 1337;
+  for (let i = 0; i < d.length; i += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const grain = 165 + ((seed >>> 24) % 72);
+    d[i] = grain;
+    d[i + 1] = grain;
+    d[i + 2] = grain;
+    d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = makeTexture(canvas, anisotropy, false);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(5, 5);
+  return tex;
+}
+
+/** Coarse tactile rubber / foam micro-grain map */
+export function createRubberGrainMap(anisotropy: number): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(128, 128);
+  const img = ctx.createImageData(128, 128);
+  const d = img.data;
+  let seed = 4242;
+  for (let i = 0; i < d.length; i += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const grain = 185 + ((seed >>> 25) % 64);
+    d[i] = grain;
+    d[i + 1] = grain;
+    d[i + 2] = grain;
+    d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = makeTexture(canvas, anisotropy, false);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
+}

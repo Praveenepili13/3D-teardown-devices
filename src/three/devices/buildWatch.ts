@@ -4,6 +4,7 @@ import {
   buildInstancedMesh,
   createGearGeometry,
   createSpiralSpringGeometry,
+  createWatchLugGeometry,
   type InstanceTransform,
 } from '../geometryHelpers';
 import { createMaterialFactory, finalizePart } from '../materials';
@@ -23,7 +24,7 @@ export function buildWatch(
   // 1. Domed Sapphire Crystal & 60-Flute Knurled Bezel (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.24, 0);
+    group.position.set(0, 0.215, 0);
 
     const bezelPts = [
       new THREE.Vector2(1.18, 0.0),
@@ -741,18 +742,19 @@ export function buildWatch(
     );
 
     const lugPositions: Array<[number, number]> = [
-      [-0.58, -1.48],
-      [0.58, -1.48],
-      [-0.58, 1.48],
-      [0.58, 1.48],
+      [-0.56, -1.44],
+      [0.56, -1.44],
+      [-0.56, 1.44],
+      [0.56, 1.44],
     ];
     for (const [lx, lz] of lugPositions) {
       const lug = new THREE.Mesh(
-        factory.trackDisposable(new THREE.BoxGeometry(0.24, 0.28, 0.62)),
+        factory.trackDisposable(createWatchLugGeometry()),
         caseMat
       );
-      lug.position.set(lx, 0.02, lz);
-      lug.rotation.x = lz < 0 ? 0.16 : -0.16;
+      lug.position.set(lx, 0.03, lz);
+      lug.rotation.x = lz < 0 ? 0.14 : -0.14;
+      lug.rotation.y = lz < 0 ? (lx < 0 ? -0.08 : 0.08) : (lx < 0 ? 0.08 : -0.08);
       group.add(lug);
     }
 

@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import type { BuiltDevice, BuiltPart } from '../../types/teardown';
 import {
   buildInstancedMesh,
+  createRoundedFrameGeometry,
   createRoundedRectPlate,
   createRoundedRectShape,
   createSpiralSpringGeometry,
+  createTaperedKeycapGeometry,
   type InstanceTransform,
 } from '../geometryHelpers';
 import { createMaterialFactory, finalizePart } from '../materials';
@@ -69,7 +71,7 @@ export function buildKeyboard(
   // 1. Top Case (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.24, 0);
+    group.position.set(0, 0.085, 0);
 
     const outer = createRoundedRectShape(W, D, 0.09);
     const cutout = createRoundedRectShape(W - 0.3, D - 0.28, 0.03);
@@ -77,9 +79,9 @@ export function buildKeyboard(
 
     const bezelGeo = factory.trackDisposable(
       new THREE.ExtrudeGeometry(outer, {
-        depth: 0.18,
+        depth: 0.15,
         bevelEnabled: true,
-        bevelSize: 0.018,
+        bevelSize: 0.016,
         bevelThickness: 0.015,
         bevelSegments: 3,
       })
@@ -134,20 +136,29 @@ export function buildKeyboard(
   // 2. Bottom Case & Brass Weight (Shell)
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.2, 0);
+    group.position.set(0, -0.11, 0);
 
     const caseMat = factory.metal(0x1e293b, 0.32, 0.9, 0.5);
     const soleMesh = new THREE.Mesh(
-      createRoundedRectPlate(W, 0.2, D, 0.08, 0.015, 0.015),
+      factory.trackDisposable(createRoundedRectPlate(W, 0.14, D, 0.09, 0.015, 0.015)),
       caseMat
     );
     group.add(soleMesh);
 
+    // Continuous CNC aluminum perimeter tub wall meeting the top case flush at y=0
+    const tubWallGeo = factory.trackDisposable(
+      createRoundedFrameGeometry(W + 0.024, D + 0.024, 0.09, 0.16, 0.13, 0.008, 0.008)
+    );
+    tubWallGeo.rotateX(-Math.PI / 2);
+    const tubWall = new THREE.Mesh(tubWallGeo, caseMat);
+    tubWall.position.y = 0.065;
+    group.add(tubWall);
+
     const brassWeight = new THREE.Mesh(
-      createRoundedRectPlate(2.55, 0.04, 0.65, 0.04, 0.008, 0.008),
+      factory.trackDisposable(createRoundedRectPlate(2.55, 0.04, 0.65, 0.04, 0.008, 0.008)),
       factory.metal(0xd4af37, 0.18, 0.96, 0.65)
     );
-    brassWeight.position.y = -0.095;
+    brassWeight.position.y = -0.068;
     group.add(brassWeight);
 
     parts.push(
@@ -194,9 +205,9 @@ export function buildKeyboard(
   // 3. Keycaps (67 Instanced PBT Keycaps)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.34, 0);
+    group.position.set(0, 0.205, 0);
 
-    const stdGeo = factory.trackDisposable(new THREE.BoxGeometry(1, 0.125, 0.19));
+    const stdGeo = factory.trackDisposable(createTaperedKeycapGeometry(1, 0.19, 0.125));
     const stdMat = factory.mattePlastic(0xe2e8f0, 0.72);
     const accMat = factory.mattePlastic(0x0284c7, 0.65);
 
@@ -254,7 +265,7 @@ export function buildKeyboard(
   // 4. Switch Housings (67 Instanced Polycarbonate Housings)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.21, 0);
+    group.position.set(0, 0.11, 0);
 
     const hGeo = factory.trackDisposable(new THREE.BoxGeometry(0.155, 0.085, 0.155));
     const hMat = factory.glass(0x94a3b8, 0.55, 1.56);
@@ -305,7 +316,7 @@ export function buildKeyboard(
   // 5. Switch Stems (67 POM Stems)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.25, 0);
+    group.position.set(0, 0.15, 0);
 
     const stemGeo = factory.trackDisposable(new THREE.BoxGeometry(0.055, 0.09, 0.055));
     const stemMat = factory.mattePlastic(0xf97316, 0.35);
@@ -356,7 +367,7 @@ export function buildKeyboard(
   // 6. Switch Springs and Contacts (67 Coils + Gold Leaves)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.17, 0);
+    group.position.set(0, 0.08, 0);
 
     const springGeo = factory.trackDisposable(createSpiralSpringGeometry(3, 0.015, 0.028, 0.005));
     springGeo.rotateX(Math.PI / 2);
@@ -413,7 +424,7 @@ export function buildKeyboard(
   // 7. Stabilizers
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.16, 0);
+    group.position.set(0, 0.075, 0);
 
     const wireMat = factory.metal(0xfbbf24, 0.16, 0.96);
     const housingMat = factory.mattePlastic(0x0f172a, 0.45);
@@ -487,10 +498,10 @@ export function buildKeyboard(
   // 8. Switch Mounting Plate
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.13, 0);
+    group.position.set(0, 0.055, 0);
 
     const plate = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.34, 0.03, D - 0.32, 0.03, 0.002, 0.002),
+      factory.trackDisposable(createRoundedRectPlate(W - 0.34, 0.03, D - 0.32, 0.03, 0.002, 0.002)),
       factory.metal(0xd4af37, 0.24, 0.94, 0.65)
     );
     group.add(plate);
@@ -539,11 +550,11 @@ export function buildKeyboard(
   // 9. Main PCB (Hot-Swap Flex-Cut)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.03, 0);
+    group.position.set(0, -0.015, 0);
 
     const pcbTex = createPcbTexture(maxAnisotropy, '#090d16', '#334155', '#fbbf24');
     const pcb = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.38, 0.032, D - 0.36, 0.03, 0.002, 0.002),
+      factory.trackDisposable(createRoundedRectPlate(W - 0.38, 0.032, D - 0.36, 0.03, 0.002, 0.002)),
       factory.texturedPbr(pcbTex, 0.42, 0.25)
     );
     group.add(pcb);
@@ -597,7 +608,7 @@ export function buildKeyboard(
   // 10. Controller IC / MCU
   {
     const group = new THREE.Group();
-    group.position.set(0.35, 0.01, -0.25);
+    group.position.set(0.35, -0.03, -0.25);
 
     const dieTex = createSiliconDieTexture(maxAnisotropy, '#059669', '#0284c7');
     const mcu = new THREE.Mesh(
@@ -657,7 +668,7 @@ export function buildKeyboard(
   // 11. Lighting LEDs (67 SMD RGB LEDs)
   {
     const group = new THREE.Group();
-    group.position.set(0, 0.052, 0);
+    group.position.set(0, 0.008, 0);
 
     const ledGeo = factory.trackDisposable(new THREE.BoxGeometry(0.055, 0.015, 0.04));
     const ledMat = factory.emissive(0x38bdf8, 0x38bdf8, 1.45);
@@ -708,7 +719,7 @@ export function buildKeyboard(
   // 12. USB Port and Connector (Daughterboard + JST Harness)
   {
     const group = new THREE.Group();
-    group.position.set(-0.9, -0.08, -0.52);
+    group.position.set(-0.9, -0.075, -0.52);
 
     const dbPcb = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.45, 0.025, 0.24)),
@@ -775,21 +786,21 @@ export function buildKeyboard(
   // 13. Sound-Dampening Foam
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.02, 0);
+    group.position.set(0, -0.035, 0);
 
     const foamMat = factory.rubber(0x1f2937, 0.96);
     const plateFoam = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.4, 0.032, D - 0.36, 0.03, 0.002, 0.002),
+      factory.trackDisposable(createRoundedRectPlate(W - 0.4, 0.03, D - 0.36, 0.03, 0.002, 0.002)),
       foamMat
     );
-    plateFoam.position.y = 0.095;
+    plateFoam.position.y = 0.055;
     group.add(plateFoam);
 
     const caseFoam = new THREE.Mesh(
-      createRoundedRectPlate(W - 0.44, 0.036, D - 0.4, 0.03, 0.002, 0.002),
+      factory.trackDisposable(createRoundedRectPlate(W - 0.44, 0.032, D - 0.4, 0.03, 0.002, 0.002)),
       factory.rubber(0x111827, 0.96)
     );
-    caseFoam.position.y = -0.09;
+    caseFoam.position.y = -0.025;
     group.add(caseFoam);
 
     parts.push(
@@ -836,7 +847,7 @@ export function buildKeyboard(
   // 14. Battery (Wireless Models)
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.13, 0.05);
+    group.position.set(0, -0.085, 0.05);
 
     const battTex = createBatteryLabelTexture(
       maxAnisotropy,
@@ -848,7 +859,7 @@ export function buildKeyboard(
     const battMat = factory.texturedPbr(battTex, 0.42, 0.12);
     for (const bx of [-0.95, 0.95]) {
       const cell = new THREE.Mesh(
-        createRoundedRectPlate(1.25, 0.045, 0.56, 0.04, 0.004, 0.004),
+        factory.trackDisposable(createRoundedRectPlate(1.25, 0.038, 0.56, 0.04, 0.004, 0.004)),
         battMat
       );
       cell.position.set(bx, 0, 0);
@@ -899,7 +910,7 @@ export function buildKeyboard(
   // 15. Wireless Module (Where Applicable)
   {
     const group = new THREE.Group();
-    group.position.set(1.25, -0.02, -0.35);
+    group.position.set(1.25, -0.04, -0.35);
 
     const rfCan = new THREE.Mesh(
       factory.trackDisposable(new THREE.BoxGeometry(0.24, 0.032, 0.18)),
@@ -965,15 +976,15 @@ export function buildKeyboard(
   // 16. Feet and Screws
   {
     const group = new THREE.Group();
-    group.position.set(0, -0.22, 0);
+    group.position.set(0, -0.145, 0);
 
     const footMat = factory.rubber(0x090b10, 0.94);
     const footGeo = factory.trackDisposable(new THREE.CylinderGeometry(0.11, 0.12, 0.035, 18));
     const feet: InstanceTransform[] = [
-      { x: -1.78, y: -0.09, z: -0.56 },
-      { x: 1.78, y: -0.09, z: -0.56 },
-      { x: -1.78, y: -0.09, z: 0.56 },
-      { x: 1.78, y: -0.09, z: 0.56 },
+      { x: -1.78, y: -0.055, z: -0.56 },
+      { x: 1.78, y: -0.055, z: -0.56 },
+      { x: -1.78, y: -0.055, z: 0.56 },
+      { x: 1.78, y: -0.055, z: 0.56 },
     ];
     group.add(buildInstancedMesh(footGeo, footMat, feet));
 
@@ -981,8 +992,8 @@ export function buildKeyboard(
     const gasketMat = factory.rubber(0x38bdf8, 0.85);
     const gaskets: InstanceTransform[] = [];
     for (const gx of [-1.45, -0.5, 0.5, 1.45]) {
-      gaskets.push({ x: gx, y: 0.25, z: -0.62 });
-      gaskets.push({ x: gx, y: 0.25, z: 0.62 });
+      gaskets.push({ x: gx, y: 0.165, z: -0.62 });
+      gaskets.push({ x: gx, y: 0.165, z: 0.62 });
     }
     group.add(buildInstancedMesh(gasketGeo, gasketMat, gaskets));
 
@@ -990,8 +1001,8 @@ export function buildKeyboard(
     const screwMat = factory.metal(0xe2e8f0, 0.2, 0.95);
     const screws: InstanceTransform[] = [];
     for (const sx of [-1.72, -0.86, 0, 0.86, 1.72]) {
-      screws.push({ x: sx, y: -0.08, z: -0.62 });
-      screws.push({ x: sx, y: -0.08, z: 0.62 });
+      screws.push({ x: sx, y: -0.05, z: -0.62 });
+      screws.push({ x: sx, y: -0.05, z: 0.62 });
     }
     group.add(buildInstancedMesh(screwGeo, screwMat, screws));
 

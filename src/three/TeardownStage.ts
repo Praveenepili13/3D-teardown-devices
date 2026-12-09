@@ -103,7 +103,7 @@ export class TeardownStage {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.setPixelRatio(
       this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
     );
@@ -122,10 +122,10 @@ export class TeardownStage {
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
 
-    // Scene & Fog
+    // Scene & Fog (Graphite studio backdrop matching docked workbench)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0b0e14);
-    this.scene.fog = new THREE.FogExp2(0x0b0e14, 0.022);
+    this.scene.background = new THREE.Color(0x0e1014);
+    this.scene.fog = new THREE.FogExp2(0x0e1014, 0.022);
 
     // Camera
     this.camera = new THREE.PerspectiveCamera(38, width / height, 0.08, 120);
@@ -182,12 +182,12 @@ export class TeardownStage {
   }
 
   private setupLighting(): void {
-    // Cool sky / slate ground ambient fill
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+    // Neutral studio slate ambient fill
+    const hemi = new THREE.HemisphereLight(0xd8e2ee, 0x161922, 0.72);
     this.scene.add(hemi);
 
-    // Warm primary key light
-    const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.1);
+    // Warm primary key light (balanced so micro-grain stays sharp, not washed out)
+    const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.78);
     keyLight.position.set(4.5, 7.5, 4.5);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -202,29 +202,29 @@ export class TeardownStage {
     keyLight.shadow.normalBias = 0.02;
     this.scene.add(keyLight);
 
-    // Cool rim backlight for silhouette separation
-    const rimLight = new THREE.DirectionalLight(0xbae6fd, 1.15);
+    // Cool rim backlight for crisp silhouette definition
+    const rimLight = new THREE.DirectionalLight(0xbcd4ec, 0.95);
     rimLight.position.set(-5.0, 4.2, -5.0);
     this.scene.add(rimLight);
 
     // Underside studio bounce light so bottom screws, ports, feet & vents read clearly
-    const underBounce = new THREE.DirectionalLight(0x93c5fd, 0.82);
+    const underBounce = new THREE.DirectionalLight(0x9fb8d8, 0.74);
     underBounce.position.set(0.8, -6.5, 2.4);
     this.scene.add(underBounce);
 
-    const rearUnderFill = new THREE.DirectionalLight(0xfde68a, 0.42);
+    const rearUnderFill = new THREE.DirectionalLight(0xf6dfba, 0.36);
     rearUnderFill.position.set(-2.5, -5.0, -3.5);
     this.scene.add(rearUnderFill);
 
-    // Studio softbox panels (skip on software WebGL for performance)
+    // Studio softbox panels (calibrated gentle speculars on desktop/mobile GPU)
     if (!this.isSoftwareGl) {
       RectAreaLightUniformsLib.init();
-      const leftSoftbox = new THREE.RectAreaLight(0xe0f2fe, 2.6, 3.5, 2.2);
+      const leftSoftbox = new THREE.RectAreaLight(0xe4edf7, 1.85, 3.5, 2.2);
       leftSoftbox.position.set(-4.2, 3.4, 2.4);
       leftSoftbox.lookAt(0, 2.0, 0);
       this.scene.add(leftSoftbox);
 
-      const rightSoftbox = new THREE.RectAreaLight(0xfff7ed, 2.1, 3.2, 2.0);
+      const rightSoftbox = new THREE.RectAreaLight(0xfff5e8, 1.55, 3.2, 2.0);
       rightSoftbox.position.set(4.2, 3.0, -2.2);
       rightSoftbox.lookAt(0, 2.0, 0);
       this.scene.add(rightSoftbox);
@@ -798,12 +798,12 @@ export class TeardownStage {
           if ('emissive' in mat && mat.emissive instanceof THREE.Color) {
             const stdMat = mat as THREE.MeshStandardMaterial;
             if (isSelected) {
-              _colorA.setHex(track.baseEmissiveHex).lerp(_colorA.setHex(0x0ea5e9), 0.25);
-              stdMat.emissive.setHex(track.baseEmissiveHex === 0 ? 0x075985 : track.baseEmissiveHex);
-              stdMat.emissiveIntensity = Math.max(track.baseEmissiveIntensity, 0.32);
+              _colorA.setHex(track.baseEmissiveHex).lerp(_colorA.setHex(0xf97316), 0.22);
+              stdMat.emissive.setHex(track.baseEmissiveHex === 0 ? 0x7c2d12 : track.baseEmissiveHex);
+              stdMat.emissiveIntensity = Math.max(track.baseEmissiveIntensity, 0.26);
             } else if (isHovered) {
-              stdMat.emissive.setHex(track.baseEmissiveHex === 0 ? 0x0c4a6e : track.baseEmissiveHex);
-              stdMat.emissiveIntensity = Math.max(track.baseEmissiveIntensity, 0.22);
+              stdMat.emissive.setHex(track.baseEmissiveHex === 0 ? 0x431407 : track.baseEmissiveHex);
+              stdMat.emissiveIntensity = Math.max(track.baseEmissiveIntensity, 0.18);
             } else {
               stdMat.emissive.setHex(track.baseEmissiveHex);
               stdMat.emissiveIntensity = track.baseEmissiveIntensity;
@@ -812,14 +812,14 @@ export class TeardownStage {
         }
 
         let targetEdgeOpacity = 0;
-        let edgeHex = 0x38bdf8;
+        let edgeHex = 0xf97316;
         if (part.group.visible) {
           if (isSelected) {
-            targetEdgeOpacity = 0.9;
-            edgeHex = 0xfbbf24;
+            targetEdgeOpacity = 0.88;
+            edgeHex = 0xf97316;
           } else if (isHovered) {
-            targetEdgeOpacity = 0.85;
-            edgeHex = 0x38bdf8;
+            targetEdgeOpacity = 0.78;
+            edgeHex = 0xfdba74;
           } else if (isXrayShell) {
             targetEdgeOpacity = 0.28;
             edgeHex = 0x64748b;
